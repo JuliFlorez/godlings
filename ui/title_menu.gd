@@ -173,6 +173,7 @@ func _build_main() -> Control:
 	quit.pressed.connect(func():
 		get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 		get_tree().quit())
+	quit.visible = not OS.has_feature("web")   # En el navegador no se puede cerrar la pestaña
 	col.add_child(quit)
 	return panel
 

@@ -105,6 +105,7 @@ func _build_main() -> Control:
 		# Igual que cerrar la ventana: así el mundo guarda la partida antes de salir
 		get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 		get_tree().quit())
+	quit.visible = not OS.has_feature("web")   # En el navegador no se puede cerrar la pestaña
 	col.add_child(quit)
 
 	var note := UiStyle.label("La partida se guarda sola.", 12, UiStyle.C_MUTED)

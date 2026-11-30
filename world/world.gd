@@ -87,6 +87,7 @@ var _markers: Array[ExpandMarker] = []
 ## Se guarda sola cada tanto, al salir y al volver al menú.
 const AUTOSAVE_INTERVAL := 20.0
 var _autosave_t := 0.0
+var _page_hidden_cb: JavaScriptObject   # En el navegador: guarda al irse de la página (ver _watch_web_page)
 var _save_failed := false   # El último guardado falló (el aviso sale una vez, hasta que vuelva a andar)
 ## La partida que se está jugando (1..SaveSlots.COUNT); 0 = ninguna todavía (menú de inicio).
 var slot := 0
@@ -162,6 +163,7 @@ func _apply_view() -> void:
 func _ready() -> void:
 	Game.reset()   # Una partida nueva (la guardada se carga al elegirla, ver _start_slot)
 	Controls.setup()   # Las teclas (ver Controls)
+	_watch_web_page()
 	# Capas sobre la isla y el tiburón: primero el piso, después lo que tiene altura
 	ground = Node2D.new()
 	ground.name = "Ground"
@@ -432,6 +434,24 @@ func _clamp_view(v: Vector2, z: float) -> Vector2:
 func _notification(what: int) -> void:
 	# Al cerrar la ventana (y desde "Salir del juego", que manda lo mismo)
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_game()
+	elif what == NOTIFICATION_EXIT_TREE and _page_hidden_cb:
+		var window = JavaScriptBridge.get_interface("window")   # (Sin tipo: sus métodos son de JavaScript)
+		window.removeEventListener("pagehide", _page_hidden_cb)
+		window.document.removeEventListener("visibilitychange", _page_hidden_cb)
+
+## En el navegador cerrar la pestaña no manda NOTIFICATION_WM_CLOSE_REQUEST: se guarda cuando la
+## página deja de estar a la vista (otra pestaña, minimizada) y cuando se va (se cierra o se recarga).
+func _watch_web_page() -> void:
+	if not OS.has_feature("web"):
+		return
+	_page_hidden_cb = JavaScriptBridge.create_callback(_on_page_hidden)
+	var window = JavaScriptBridge.get_interface("window")   # (Sin tipo: sus métodos son de JavaScript)
+	window.addEventListener("pagehide", _page_hidden_cb)
+	window.document.addEventListener("visibilitychange", _page_hidden_cb)
+
+func _on_page_hidden(args: Array) -> void:
+	if args[0].type == "pagehide" or JavaScriptBridge.eval("document.hidden"):
 		save_game()
 
 func _ensure_hud() -> void:
