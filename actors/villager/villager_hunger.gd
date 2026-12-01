@@ -24,11 +24,16 @@ const EAT_REACH := 6.0
 const EAT_TIME := 1.8
 const FOOD_GIVE_UP := 10.0       # Si no llega en este tiempo (trabado en el borde), la deja
 const FOOD_COOLDOWN := 5.0       # ...y por un rato no busca otra
+const FOOD_SKIP_TIME := 30.0     # ...y a esa no vuelve a ir en este rato (si no, se queda trabado yendo y viniendo)
+const FOOD_SKIP_NEAR := 12.0     # (La comida que dejó es la que está a esto de donde la dejó)
+const SPOT_DROP := 80.0          # Hasta esto más abajo busca dónde pararse para comer (ver _spot)
 var hunger := 0.0
 var food: Food
 var eat_t := 0.0
 var _food_t := 0.0
 var _food_cooldown := 0.0
+var _skip_at := Vector2.INF      # Dónde estaba la comida que dejó por no llegar (ver FOOD_SKIP_TIME)
+var _skip_t := 0.0
 var _food_seek := 0.0
 var _starve_t := 0.0
 var _hungry_say := 0.0
@@ -85,6 +90,28 @@ func heal() -> void:
 ## aldeano en su _physics_process.
 func cool_down(dt: float) -> void:
 	_food_cooldown = maxf(0.0, _food_cooldown - dt)
+	_skip_t = maxf(0.0, _skip_t - dt)
+
+## Es la comida que dejó hace poco por no poder llegar (ver FOOD_SKIP_TIME).
+func _skipped(p: Vector2) -> bool:
+	return _skip_t > 0.0 and p.distance_to(_skip_at) < FOOD_SKIP_NEAR
+
+## Dónde se para para comerse f: al costado (ver Food.eat_spot). Si ahí no hay isla (la comida quedó
+## en la franja de arriba de la isla, donde no le entra el cuerpo, o contra un borde) prueba del otro
+## lado, y si tampoco, un poco más abajo: así no se queda empujando contra el borde sin llegar nunca.
+func _spot(f: Food) -> Vector2:
+	var spot := f.eat_spot(v)
+	var poly := v.island_poly
+	if poly.is_empty() or Geometry2D.is_point_in_polygon(spot, poly):
+		return spot
+	var other := Vector2(2.0 * f.point().x - spot.x, spot.y)   # El mismo lugar, del otro lado
+	var dy := 0.0
+	while dy <= SPOT_DROP:
+		for s: Vector2 in [spot, other]:
+			if Geometry2D.is_point_in_polygon(s + Vector2(0, dy), poly):
+				return s + Vector2(0, dy)
+		dy += 2.0
+	return spot
 
 ## Le sube el hambre; con hambre lo dice cada tanto, y con la panza vacía aguanta un rato
 ## (parado en la isla, como con la gripe) y se muere.
@@ -120,13 +147,13 @@ func seek_food(dt: float) -> void:
 	var bush: Decoration = null
 	for node in v.get_tree().get_nodes_in_group("food"):
 		var f := node as Food
-		if f and f.available() and f.point().distance_to(v.global_position) < best_d:
+		if f and f.available() and f.point().distance_to(v.global_position) < best_d and not _skipped(f.point()):
 			best = f
 			best_d = f.point().distance_to(v.global_position)
 	for node in v.get_tree().get_nodes_in_group("berry_bush"):
 		var b := node as Decoration
 		var d := b.global_position.distance_to(v.global_position)
-		if b.free_berry() >= 0 and d < best_d:
+		if b.free_berry() >= 0 and d < best_d and not _skipped(b.global_position + Vector2(0, Decoration.LIFT)):
 			bush = b
 			best_d = d
 	if bush:
@@ -139,7 +166,7 @@ func food_ai(dt: float) -> bool:
 	if not is_instance_valid(food) or food.eater != v:
 		stop_eating()
 		return false
-	var to := food.eat_spot(v) - v.global_position
+	var to := _spot(food) - v.global_position
 	if eat_t > 0.0 or to.length() <= EAT_REACH:
 		# Comiendo: quieto, mirando la comida y masticando
 		v.velocity = Vector2.ZERO
@@ -158,6 +185,8 @@ func food_ai(dt: float) -> bool:
 
 	_food_t += dt
 	if _food_t > FOOD_GIVE_UP:
+		_skip_at = food.point()
+		_skip_t = FOOD_SKIP_TIME
 		food.release_eater()
 		_food_cooldown = FOOD_COOLDOWN
 		return false

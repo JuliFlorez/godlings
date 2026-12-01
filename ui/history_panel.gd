@@ -71,15 +71,7 @@ func _ready() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(spacer)
-	var close_btn := Button.new()
-	close_btn.text = "✕"
-	close_btn.focus_mode = Control.FOCUS_NONE
-	close_btn.custom_minimum_size = Vector2(28, 28)
-	close_btn.add_theme_stylebox_override("normal", UiStyle.box(Color(1, 1, 1, 0.08), 8))
-	close_btn.add_theme_stylebox_override("hover", UiStyle.box(Color(1, 1, 1, 0.18), 8))
-	close_btn.add_theme_stylebox_override("pressed", UiStyle.box(Color(1, 1, 1, 0.26), 8))
-	close_btn.pressed.connect(close)
-	head.add_child(close_btn)
+	head.add_child(VillagerCard.close_button(close))
 	col.add_child(UiStyle.label("Quién se hizo amigo, enemigo o pareja de quién.", 12, UiStyle.C_MUTED))
 
 	var tabs := HBoxContainer.new()

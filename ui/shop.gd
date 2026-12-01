@@ -85,9 +85,7 @@ func _ready() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(8, 0)
 	head.add_child(gap)
-	var close_btn := _flat_button("✕")
-	close_btn.pressed.connect(close)
-	head.add_child(close_btn)
+	head.add_child(VillagerCard.close_button(close))
 	col.add_child(UiStyle.label("Las ofrendas te las dejan rezando (y cada muerte); los sacrificios, cada muerte (el altar da más). Las cosas malas cuestan las dos.", 12, UiStyle.C_MUTED))
 
 	var tabs := HBoxContainer.new()
@@ -351,16 +349,6 @@ func _card(parent: Control, preview: Control, title: String, price: int, action:
 	b.add_theme_stylebox_override("pressed", UiStyle.box(UiStyle.C_SHOP.darkened(0.15), 8, UiStyle.C_SHOP.darkened(0.3), 1))
 	b.add_theme_stylebox_override("disabled", UiStyle.box(Color(1, 1, 1, 0.07), 8, Color(1, 1, 1, 0.08), 1))
 	v.add_child(b)
-	return b
-
-func _flat_button(text: String) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(28, 28)
-	b.add_theme_stylebox_override("normal", UiStyle.box(Color(1, 1, 1, 0.08), 8))
-	b.add_theme_stylebox_override("hover", UiStyle.box(Color(1, 1, 1, 0.18), 8))
-	b.add_theme_stylebox_override("pressed", UiStyle.box(Color(1, 1, 1, 0.26), 8))
 	return b
 
 ## Vista previa de una decoración, con su mismo dibujo.

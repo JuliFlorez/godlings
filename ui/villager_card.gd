@@ -454,15 +454,22 @@ static func link_button(text: String, col: Color, on_pressed: Callable) -> Butto
 	b.pressed.connect(on_pressed)
 	return b
 
-## La ✕ para cerrar, arriba a la derecha.
+## La cruz para cerrar, arriba a la derecha (también la usan la tienda, el historial, el cartel de
+## la choza y el árbol).
 static func close_button(on_pressed: Callable) -> Button:
 	var b := Button.new()
-	b.text = "✕"
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(28, 28)
 	b.add_theme_stylebox_override("normal", UiStyle.box(Color(1, 1, 1, 0.08), 8))
 	b.add_theme_stylebox_override("hover", UiStyle.box(Color(1, 1, 1, 0.18), 8))
 	b.add_theme_stylebox_override("pressed", UiStyle.box(Color(1, 1, 1, 0.26), 8))
+	# La cruz se dibuja con dos líneas y no con el carácter ✕: la fuente del juego no lo tiene, y en
+	# el navegador (sin las fuentes de la compu para suplirla) salía un cuadradito
+	b.draw.connect(func():
+		var c := b.size / 2.0
+		var r := 5.5
+		b.draw_line(c + Vector2(-r, -r), c + Vector2(r, r), UiStyle.C_TEXT, 2.0, true)
+		b.draw_line(c + Vector2(-r, r), c + Vector2(r, -r), UiStyle.C_TEXT, 2.0, true))
 	b.pressed.connect(on_pressed)
 	return b
 
