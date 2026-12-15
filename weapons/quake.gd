@@ -139,8 +139,8 @@ func _process(dt: float) -> void:
 	for d: Array in _doomed:
 		d[1] -= dt
 		if d[1] <= 0.0:
-			var hut := d[0] as Hut
-			if is_instance_valid(hut):
+			if is_instance_valid(d[0]):   # (Antes del as: si ya la rompió otra cosa, está liberada)
+				var hut := d[0] as Hut
 				hut.smash(hut.door() + Vector2(randf_range(-10.0, 10.0), 6.0), HUT_FORCE)
 	_doomed = _doomed.filter(func(d: Array): return d[1] > 0.0)
 
