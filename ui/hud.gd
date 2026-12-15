@@ -237,6 +237,10 @@ func add_name_tag(v: Villager) -> void:
 	tag.hud = self
 	_tags.add_child(tag)
 
+## Otro cartel que sigue a algo del mundo, con los de las cabezas (el nombre de una tumba, ver Grave).
+func add_tag(tag: Control) -> void:
+	_tags.add_child(tag)
+
 ## Si Esc puede abrir el menú de pausa (no la está usando la tienda, el historial, la colocación
 ## de decoraciones, las armas y poderes ni el carnet o el cartel de una choza, que la usan para
 ## cerrar/terminar/guardar).

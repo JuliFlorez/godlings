@@ -1,7 +1,7 @@
 extends RefCounted
 class_name RigIdle
-## Cómo se ven en el esqueleto (ver VillagerRig) los ratos libres del aldeano y sus reacciones (festejar,
-## tirarse al piso; ver VillagerIdle).
+## Cómo se ven en el esqueleto (ver VillagerRig) los ratos libres del aldeano (también pescar y llorar
+## en una tumba) y sus reacciones (festejar, tirarse al piso; ver VillagerIdle).
 ## Cada uno es una pose que se arma con claves en el tiempo (ver _k): con anticipación (antes de
 ## estirarse se encoge, antes de sentarse se agacha), pasándose un poco y volviendo, y temblando
 ## donde hace fuerza. Se mezcla con la de caminar (w) y los resortes de las articulaciones hacen el
@@ -58,6 +58,16 @@ const SPEAR_SHOW := -1.2       # ...y mostrando el pez, para arriba
 const SPEAR_SHOW_SPEED := 6.0  # Por segundo: aparece y desaparece de la mano
 const FISH_ARM := 0.35         # El brazo de la lanza, apuntando
 const FISH_LEAN := 0.08        # Inclinado para el agua, mirando
+# Llorando en una tumba (ver VillagerGrief): arrodillado al costado, con la cara entre las manos,
+# sollozando; al irse, estira el brazo y le deja una flor
+const MOURN_DROP := VillagerRig.KNEEL_DROP + 12.0   # De rodillas (un poco más hundido que rezando)
+const MOURN_ARMS := 2.0       # Las manos en la cara (como tirado al piso del susto)
+const MOURN_REACH := 1.1
+const MOURN_HEAD := 16.0
+const SOB_RATE := 0.9         # Sollozos por segundo...
+const SOB_HEAVE := 5.0        # ...y lo que suben los hombros en cada uno (px de la imagen)
+const FLOWER_ARM := 0.55      # El brazo estirado hacia la tumba, dejando la flor
+const FLOWER_REACH := 1.15
 
 var r: VillagerRig
 var w := 0.0                  # 0 = la pose de caminar, 1 = la del rato libre
@@ -231,6 +241,8 @@ func _pose(i: VillagerIdle) -> void:
 			_fish(i)
 		VillagerIdle.Act.DUCK:
 			_duck(i.t)
+		VillagerIdle.Act.MOURN:
+			_mourn(i)
 
 ## Se sienta en la arena: se agacha un poco, se deja caer (rebota apenas) y se queda sentado
 ## con las piernas abiertas, cambiando cada tanto de las manos en el regazo a los brazos sueltos,
@@ -456,6 +468,44 @@ func _duck(t: float) -> void:
 	_smile = -0.7
 	_eyes_shut = t > 0.3 and t < 1.55
 	_arm_k = ARM_K * 1.4
+
+## Llora en una tumba (ver VillagerGrief): mira la tumba con la cabeza gacha, se arrodilla, se
+## tapa la cara con las dos manos y solloza (los hombros suben y bajan). Al irse baja las manos,
+## estira el brazo hacia la tumba (le deja una flor, ver VillagerGrief.FLOWER_AT) y se levanta.
+func _mourn(i: VillagerIdle) -> void:
+	_arm_k = ARM_K
+	_smile = -1.0
+	if i.ending:
+		var e := i.end_t
+		_rise = _k(e, [Vector2(0.0, -MOURN_DROP), Vector2(0.75, -MOURN_DROP), Vector2(1.05, 4.0), Vector2(1.3, 0.0)])
+		_squat = _k(e, [Vector2(0.0, 1.0), Vector2(0.75, 1.0), Vector2(1.05, 0.0)])
+		_arm_r = _k(e, [Vector2(0.0, -MOURN_ARMS), Vector2(0.3, 1.2), Vector2(0.5, FLOWER_ARM), Vector2(0.65, FLOWER_ARM),
+				Vector2(0.85, 1.1), Vector2(1.3, ARM_REST)])
+		_arm_l = _k(e, [Vector2(0.0, -MOURN_ARMS), Vector2(0.3, 1.3), Vector2(1.3, ARM_REST)])
+		_len_r = _k(e, [Vector2(0.0, MOURN_REACH), Vector2(0.3, 1.0), Vector2(0.5, FLOWER_REACH), Vector2(0.65, FLOWER_REACH),
+				Vector2(0.85, 1.0)])
+		_len_l = _k(e, [Vector2(0.0, MOURN_REACH), Vector2(0.3, 1.0)])
+		_want_both = e < 0.2
+		_lean = _k(e, [Vector2(0.0, 0.12), Vector2(0.5, 0.16), Vector2(0.75, 0.08), Vector2(1.1, 0.0)])
+		_head_drop = _k(e, [Vector2(0.0, MOURN_HEAD), Vector2(0.5, MOURN_HEAD * 0.6), Vector2(1.2, 0.0)])
+		return
+	var t := i.t
+	var sob := pow(maxf(0.0, sin((t - 1.3) * TAU * SOB_RATE + i.vary)), 4.0) * smoothstep(1.2, 1.6, t)
+	_rise = _k(t, [Vector2(0.0, 0.0), Vector2(0.5, 0.0), Vector2(0.6, 6.0), Vector2(0.85, -MOURN_DROP - 6.0),
+			Vector2(1.0, -MOURN_DROP)]) + sob * SOB_HEAVE
+	_squat = _k(t, [Vector2(0.55, 0.0), Vector2(0.85, 1.0)])
+	var arms := _k(t, [Vector2(0.0, ARM_REST), Vector2(0.85, 1.1), Vector2(1.25, -MOURN_ARMS)])
+	_arm_l = arms - sob * 0.08
+	_arm_r = arms - sob * 0.08
+	var reach := _k(t, [Vector2(0.85, 1.0), Vector2(1.25, MOURN_REACH)])
+	_len_l = reach
+	_len_r = reach
+	_want_both = t > 1.0
+	_lean = _k(t, [Vector2(0.0, 0.0), Vector2(0.5, 0.05), Vector2(1.0, 0.12)]) + sob * 0.03   # Encorvado hacia la tumba
+	_head_drop = _k(t, [Vector2(0.0, 0.0), Vector2(0.45, MOURN_HEAD * 0.6), Vector2(1.2, MOURN_HEAD)]) + sob * 2.0
+	_head_tilt = _k(t, [Vector2(0.0, 0.0), Vector2(0.45, 0.06), Vector2(1.2, 0.0)])
+	_mouth = 0.12 + sob * 0.25
+	_eyes_shut = t > 1.15
 
 ## Pesca (ver VillagerFish): inclinado hacia el agua, con la cabeza gacha, apunta con la lanza y
 ## cada VillagerFish.CYCLE segundos tira un lanzazo (la levanta un poco, la clava con todo el cuerpo

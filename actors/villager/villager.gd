@@ -179,6 +179,7 @@ var _rise_from := Vector2.ZERO     # Dónde estaba tirado...
 var _rise_rot := 0.0               # ...y cómo
 var _old_age_death := false        # Se murió de viejo: ya no vuelve
 var _bonds_at_death: Array = []    # Lo que tenía con los demás al morirse (ver Relations.snapshot)
+var mourners := {}                   # Los que lo van a ir a llorar a la tumba: carnet -> cuántas veces (ver Grave)
 
 # --- Espacio personal y empujones ---
 # Los aldeanos no chocan físicamente entre sí: se esquivan con una separación suave.
@@ -330,6 +331,8 @@ var activity: VillagerIdle:
 		return _idle
 # --- Pescar (ver VillagerFish): con hambre va a la orilla con una lanza y saca peces ---
 var _fish: VillagerFish
+# --- El duelo (ver VillagerGrief): va a llorar a la tumba de los que quería ---
+var _grief: VillagerGrief
 
 # --- Cómo es: cada uno tiene la piel un poco más clara u oscura (y más amarilla o rojiza), el
 # pelo de otro color y es un poco más alto o más bajo (ver set_looks y waterline.gdshader). Los
@@ -406,6 +409,7 @@ func _init() -> void:
 	_stats = VillagerStats.new(self)
 	_idle = VillagerIdle.new(self)
 	_fish = VillagerFish.new(self)
+	_grief = VillagerGrief.new(self)
 	_burn = VillagerBurn.new(self)
 	_freeze = VillagerFreeze.new(self)
 	_flu = VillagerFlu.new(self)
@@ -445,8 +449,17 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Relations.forget(self)   # También el que se cayó al vacío
+	if xp_granted and is_queued_for_deletion():
+		Grave.leave(self, _grave_base())   # Se murió y ya no está: deja su tumba
 	# Si se va a mitad de hacerse cenizas (se lo comió el tiburón), el montoncito igual se apaga
 	_burn.finish_ashes()
+
+## Dónde queda la tumba: donde quedó tirado (o, si no estaba en el piso, debajo de donde está; si
+## eso es fuera de la isla, Grave la corre a la orilla).
+func _grave_base() -> Vector2:
+	if dead and corpse_grounded and not in_water:
+		return Vector2(global_position.x, floor_y)
+	return global_position + Vector2(0.0, FEET)
 
 func _ensure_hud() -> void:
 	if hud == null:
@@ -692,6 +705,8 @@ func _walk_ai(dt: float) -> void:
 			return
 		if _fish.walk(dt):
 			return   # Va a pescar (ver VillagerFish)
+		if _grief.walk(dt):
+			return   # Va a llorar a una tumba (ver VillagerGrief)
 		if going_home and _home.walk_home(dt):
 			return
 		if _sleep.seek_sleep():
@@ -1282,6 +1297,7 @@ func _grant_sacrifice_xp(offering := SACRIFICE_OFFERING, sacrifices := 1) -> voi
 ## Y deja de contar para los demás.
 func _mourn() -> void:
 	var at := body_center()
+	mourners.clear()
 	var scary := VillagerFaith.FEAR_DEATH * (VillagerFaith.FEAR_DEATH_GENTLE if _gentle_death else 1.0)
 	for node in get_tree().get_nodes_in_group("villager"):
 		var o := node as Villager
@@ -1293,16 +1309,19 @@ func _mourn() -> void:
 			var loved := k == Relations.Kind.COUPLE or k == Relations.Kind.FRIEND
 			o.add_fear((scary + (VillagerFaith.FEAR_LOVED if loved else 0.0)) * seen)
 			o.scare(VillagerFaith.WITNESS_STARE, at)
+		var visits := 0   # Las veces que va a ir a llorarlo a la tumba
 		match k:
 			Relations.Kind.COUPLE:
 				o.say(Bubble.TEAR, MOURN_TIME, false)
 				o.add_faith(-VillagerFaith.FAITH_LOST_PARTNER)
 				o.add_mood(VillagerMood.MOOD_LOST_PARTNER, "Se le murió la pareja")
 				Game.say("Perdió a su pareja", o.get_global_transform_with_canvas().origin + Vector2(0, -100), UiStyle.C_MUTED)
+				visits = VillagerGrief.VISITS_PARTNER
 			Relations.Kind.FRIEND:
 				o.say(Bubble.TEAR, MOURN_TIME * 0.6, false)
 				o.add_faith(-VillagerFaith.FAITH_LOST_FRIEND)
 				o.add_mood(VillagerMood.MOOD_LOST_FRIEND, "Se le murió un amigo")
+				visits = VillagerGrief.VISITS_FRIEND
 			Relations.Kind.ENEMY:
 				o.add_mood(VillagerMood.MOOD_ENEMY_DIED, "Se murió un enemigo")
 				if o.bubble_t <= 0.0:
@@ -1315,9 +1334,15 @@ func _mourn() -> void:
 		if o.id_number in parents:
 			o.say(Bubble.TEAR, MOURN_TIME, false)
 			o.add_mood(VillagerMood.MOOD_LOST_CHILD, "Se le murió una hija" if female else "Se le murió un hijo")
+			visits = maxi(visits, VillagerGrief.VISITS_FAMILY)
 		elif id_number in o.parents:
 			o.say(Bubble.TEAR, MOURN_TIME * 0.8, false)
 			o.add_mood(VillagerMood.MOOD_LOST_PARENT, "Se le murió la mamá" if female else "Se le murió el papá")
+			visits = maxi(visits, VillagerGrief.VISITS_FAMILY)
+		elif parents.any(func(p: int) -> bool: return p in o.parents):
+			visits = maxi(visits, VillagerGrief.VISITS_FRIEND)   # Hermanos
+		if visits > 0:
+			mourners[o.id_number] = visits
 	_bonds_at_death = Relations.snapshot(self)   # Por si vuelve a la vida (ver resurrect)
 	Relations.forget(self)
 
@@ -1752,6 +1777,7 @@ func _rise(dt: float) -> void:
 func _come_back() -> void:
 	dead = false
 	xp_granted = false   # Si se vuelve a morir, cuenta otra vez
+	mourners.clear()   # (No va a tener tumba)
 	_gentle_death = false
 	corpse_grounded = false
 	corpse_timer = 0.0
@@ -1999,6 +2025,7 @@ func _process(dt: float) -> void:
 	_sleep.update(dt)
 	_idle.update(dt)
 	_fish.update(dt)
+	_grief.update(dt)
 	_update_wards(dt)
 	_update_waterline()
 	_scared = maxf(0.0, _scared - dt)

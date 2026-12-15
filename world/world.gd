@@ -738,6 +738,10 @@ func save_game() -> void:
 			if d.stains > 0:
 				entry.stains = d.stains   # La sangre del altar
 			decorations.append(entry)
+	var graves := []
+	for g: Grave in get_tree().get_nodes_in_group("grave"):
+		if not g.sinking():
+			graves.append(g.to_dict())
 	var villagers := []
 	var ids := []
 	for node in get_tree().get_nodes_in_group("villager"):
@@ -763,6 +767,7 @@ func save_game() -> void:
 	cfg.set_value("island", "leader", Tribe.leader_id if ids.has(Tribe.leader_id) else 0)   # El líder de la tribu
 	cfg.set_value("island", "family", Genealogy.save_state())   # Los que ya no están, para el árbol genealógico
 	cfg.set_value("island", "decorations", decorations)
+	cfg.set_value("island", "graves", graves)   # Las tumbas (ver Grave)
 	cfg.set_value("sky", "night", sky.is_night)
 	cfg.set_value("sky", "clock", sky.clock)
 	cfg.set_value("sky", "day", sky.day)
@@ -806,6 +811,10 @@ func _load_game() -> bool:
 			(deco as Hut).hut_name = d.get("name", "")
 		deco.stains = d.get("stains", 0)
 		decos.append(deco)
+	for d: Dictionary in cfg.get_value("island", "graves", []):
+		var grave := Grave.from_dict(d)
+		props.add_child(grave)
+		grave.global_position = d.get("pos", _island_point())
 	var loaded: Array[Villager] = []
 	for d: Dictionary in cfg.get_value("island", "villagers", []):
 		var v := add_villager(d.get("pos", _island_point()))
