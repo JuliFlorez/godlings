@@ -49,6 +49,15 @@ const DUCK_DROP := 78.0
 const DUCK_ARMS := 2.05       # Las manos en la cara, tapándose los ojos (para arriba, pasadas de la vertical)...
 const DUCK_PEEK := 2.3        # ...y un poco más abajo, espiando por arriba
 const DUCK_REACH := 1.1
+# Pescando (ver VillagerFish): la lanza en la mano de adelante, apuntando al agua. Los ángulos de
+# la lanza son desde adelante (rad; positivo, para abajo)
+const SPEAR_CARRY := -1.35     # Caminando la lleva parada, un poco inclinada para adelante
+const SPEAR_AIM := 0.95        # Apuntando al agua...
+const SPEAR_STAB := 1.15       # ...el lanzazo...
+const SPEAR_SHOW := -1.2       # ...y mostrando el pez, para arriba
+const SPEAR_SHOW_SPEED := 6.0  # Por segundo: aparece y desaparece de la mano
+const FISH_ARM := 0.35         # El brazo de la lanza, apuntando
+const FISH_LEAN := 0.08        # Inclinado para el agua, mirando
 
 var r: VillagerRig
 var w := 0.0                  # 0 = la pose de caminar, 1 = la del rato libre
@@ -82,6 +91,10 @@ var _smile := NAN             # Cara que pone (ver VillagerRig.Mouth.mood; NAN: 
 var _eyes_shut := false
 var _want_front := false
 var _want_both := false
+var _spear_angle := SPEAR_CARRY
+var _spear_thrust := 0.0       # Lo que la empuja a lo largo (px de la imagen)
+var _spear: Spear
+var _spear_on := 0.0           # 0 no la tiene .. 1 en la mano
 var _want_behind := false
 
 func _init(rig: VillagerRig) -> void:
@@ -189,6 +202,8 @@ func _reset() -> void:
 	_want_front = false
 	_want_both = false
 	_squat = 0.0
+	_spear_angle = SPEAR_CARRY
+	_spear_thrust = 0.0
 	_want_behind = false
 
 func _pose(i: VillagerIdle) -> void:
@@ -212,6 +227,8 @@ func _pose(i: VillagerIdle) -> void:
 			_dance(i)
 		VillagerIdle.Act.CHEER:
 			_cheer(i.t)
+		VillagerIdle.Act.FISH:
+			_fish(i)
 		VillagerIdle.Act.DUCK:
 			_duck(i.t)
 
@@ -439,6 +456,80 @@ func _duck(t: float) -> void:
 	_smile = -0.7
 	_eyes_shut = t > 0.3 and t < 1.55
 	_arm_k = ARM_K * 1.4
+
+## Pesca (ver VillagerFish): inclinado hacia el agua, con la cabeza gacha, apunta con la lanza y
+## cada VillagerFish.CYCLE segundos tira un lanzazo (la levanta un poco, la clava con todo el cuerpo
+## y la saca despacio). Si saca un pez, lo levanta bien alto con los dos brazos, contento.
+func _fish(i: VillagerIdle) -> void:
+	var f: VillagerFish = r.villager._fish
+	_arm_k = ARM_K
+	if f.caught:
+		var c := f.caught_t
+		_arm_r = _k(c, [Vector2(0.0, 0.9), Vector2(0.35, -0.55), Vector2(1.3, -0.5)])
+		_arm_l = _k(c, [Vector2(0.0, 0.95), Vector2(0.4, -0.4), Vector2(1.3, -0.35)])
+		_spear_angle = _k(c, [Vector2(0.0, SPEAR_STAB), Vector2(0.35, SPEAR_SHOW)])
+		_spear_thrust = _k(c, [Vector2(0.0, 80.0), Vector2(0.35, -40.0)])
+		_rise = _k(c, [Vector2(0.25, 0.0), Vector2(0.4, 14.0), Vector2(0.6, 0.0)])
+		_lean = _k(c, [Vector2(0.0, FISH_LEAN + 0.08), Vector2(0.35, -0.04)])
+		_head_drop = _k(c, [Vector2(0.0, 8.0), Vector2(0.35, -6.0)])
+		_mouth = _k(c, [Vector2(0.3, 0.0), Vector2(0.45, 0.45), Vector2(0.8, 0.1)])
+		_smile = 1.0
+		return
+	var s := VillagerFish.STAB_AT
+	var ct := fposmod(i.t, VillagerFish.CYCLE)
+	_arm_r = _k(ct, [Vector2(s - 0.35, FISH_ARM), Vector2(s - 0.12, -0.2), Vector2(s + 0.03, 0.95), Vector2(s + 0.25, 0.9),
+			Vector2(s + 0.8, FISH_ARM)])
+	_arm_l = _k(ct, [Vector2(s - 0.35, 0.95), Vector2(s - 0.12, 0.7), Vector2(s + 0.03, 1.2), Vector2(s + 0.8, 0.95)])
+	_spear_angle = _k(ct, [Vector2(s - 0.35, SPEAR_AIM), Vector2(s - 0.12, SPEAR_AIM - 0.2), Vector2(s + 0.03, SPEAR_STAB),
+			Vector2(s + 0.25, SPEAR_STAB), Vector2(s + 0.8, SPEAR_AIM)])
+	_spear_thrust = _k(ct, [Vector2(s - 0.35, 0.0), Vector2(s - 0.12, -90.0), Vector2(s + 0.03, 130.0), Vector2(s + 0.25, 115.0),
+			Vector2(s + 0.8, 0.0)])
+	_lean = FISH_LEAN + _k(ct, [Vector2(s - 0.35, 0.0), Vector2(s - 0.12, -0.08), Vector2(s + 0.03, 0.1), Vector2(s + 0.25, 0.08),
+			Vector2(s + 0.8, 0.0)])
+	_rise = _k(ct, [Vector2(s - 0.35, 0.0), Vector2(s - 0.12, 5.0), Vector2(s + 0.03, -8.0), Vector2(s + 0.3, -6.0),
+			Vector2(s + 0.8, 0.0)])
+	# Mirando el agua: la cabeza gacha, moviéndose apenas (en el lanzazo, quieta)
+	var still := smoothstep(s - 0.45, s - 0.3, ct) * (1.0 - smoothstep(s + 0.3, s + 0.6, ct))
+	_head_drop = 8.0
+	_head_tilt = 0.07 * sin(i.t * 1.3 + i.vary) * (1.0 - still)
+	_mouth = _k(ct, [Vector2(s - 0.05, 0.0), Vector2(s + 0.05, 0.4), Vector2(s + 0.3, 0.0)])
+
+## La lanza (ver Spear): en la mano de adelante mientras va a pescar y pesca, y aparece y
+## desaparece de a poco. Va después de la simulación (ver VillagerRig._process), con la mano ya en
+## su lugar. Se calcula en el espacio del rig, donde +x es para adelante.
+func spear(dt: float) -> void:
+	var v := r.villager
+	var fishing := _act == VillagerIdle.Act.FISH and w > 0.0
+	var want := (v._fish.busy() or fishing) and v.is_idle() and not v.dead
+	_spear_on = move_toward(_spear_on, 1.0 if want else 0.0, SPEAR_SHOW_SPEED * dt)
+	if _spear_on <= 0.0:
+		if _spear:
+			_spear.visible = false
+		return
+	if _spear == null:
+		_spear = Spear.new()
+		r.hip.add_child(_spear)
+	# Justo delante del brazo (por encima de la mano), aunque los brazos cambien de lugar (ver _order)
+	var arm := r.arm_r.get_index()
+	if _spear.get_index() < arm:
+		r.hip.move_child(_spear, arm)
+	elif _spear.get_index() > arm + 1:
+		r.hip.move_child(_spear, arm + 1)
+	var k := smoothstep(0.0, 1.0, w) if _act == VillagerIdle.Act.FISH else 0.0
+	var angle := lerp_angle(SPEAR_CARRY, _spear_angle, k)
+	var to_rig := (r.hip.get_parent() as Node2D).transform * r.hip.transform
+	var hand := to_rig * (r.arm_r.transform * VillagerRig.HAND_R.get_center())
+	var size := smoothstep(0.0, 1.0, _spear_on)
+	var at := hand + Vector2.from_angle(angle) * _spear_thrust * k
+	_spear.transform = to_rig.affine_inverse() * Transform2D(angle, Vector2(size, size), 0.0, at)
+	_spear.fish = v._fish.caught
+	_spear.visible = true
+
+## La punta de la lanza (coords globales; si no la tiene, donde está él).
+func spear_tip() -> Vector2:
+	if _spear == null or not _spear.visible:
+		return r.villager.global_position
+	return _spear.global_transform * Vector2(Spear.TIP, 0.0)
 
 ## Puntas de pie: con el cuerpo arriba, los talones se despegan.
 func _tiptoe() -> void:

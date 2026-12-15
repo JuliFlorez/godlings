@@ -11,6 +11,7 @@ static var _cough: AudioStreamWAV
 static var _burst: AudioStreamWAV
 static var _punch: AudioStreamWAV
 static var _claps: Array[AudioStreamWAV] = []
+static var _splash: AudioStreamWAV
 
 ## Un bla-bla al azar de los que hay (son varios, así no suenan todos iguales).
 static func babble() -> AudioStreamWAV:
@@ -55,6 +56,12 @@ static func clap() -> AudioStreamWAV:
 		for i in 3:
 			_claps.append(_make_clap())
 	return _claps.pick_random()
+
+## La lanza que entra al agua.
+static func splash() -> AudioStreamWAV:
+	if _splash == null:
+		_splash = _make_splash()
+	return _splash
 
 # ---- Cómo suenan ----
 ## Una piña: un golpe seco y grave, con un chasquido al principio.
@@ -210,3 +217,21 @@ static func _make_clap() -> AudioStreamWAV:
 				env = maxf(env, exp(-(s - h) * (90.0 if h > 0.0 else 45.0)) * (1.0 if h == 0.0 else 0.7))
 		buf[i] = (hi - lo) * env * minf(1.0, s * rate / 12.0)
 	return Synth.wav(buf, rate, 1.4)
+
+## La lanza que entra al agua: un "¡chuf!" de ruido que se va apagando, con un "plop" grave que
+## baja de tono.
+static func _make_splash() -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * 0.35)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var lp := 0.0
+	var ph := 0.0
+	for i in n:
+		var k := float(i) / n
+		lp = lerpf(lp, randf_range(-1.0, 1.0), lerpf(0.6, 0.12, k))
+		ph += TAU * lerpf(420.0, 150.0, sqrt(k)) / rate
+		var env := minf(1.0, k * 120.0) * pow(1.0 - k, 3.0)
+		var plop := sin(ph) * 0.6 * exp(-k * 14.0)
+		buf[i] = (lp * 1.2 + plop) * env
+	return Synth.wav(buf, rate, 0.9)

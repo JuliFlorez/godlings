@@ -314,6 +314,7 @@ const EN := {
 	"Lo revoleaste": "You threw him",
 	"La revoleaste": "You threw her",
 	"Le cayó un coco en la cabeza": "A coconut fell on their head",
+	"Pescó un pez": "Caught a fish",
 	"Se prendió fuego": "Caught fire",
 	"Devoto": "Devout",
 	"Devota": "Devout",

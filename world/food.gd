@@ -1,7 +1,7 @@
 extends Node2D
 class_name Food
 ## Algo que se comen los aldeanos cuando tienen hambre (ver Villager.hunger): un medio coco
-## (ver Coconut), el pan que les tirás (ver Manna) o una baya de un arbusto (ver
+## (ver Coconut), el pan que les tirás (ver Manna), un pez que pescaron (ver Fish) o una baya de un arbusto (ver
 ## Decoration.BerryPick). El que tiene hambre lo busca (ver VillagerHunger.seek_food), lo reserva
 ## (claim), camina hasta eat_spot, lo come a mordiscos (nibble) y al terminar (finish_eating)
 ## se le va el hambre que diga nutrition. Los que se pueden encontrar tirados en el piso están

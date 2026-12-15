@@ -95,9 +95,10 @@ func update(dt: float) -> void:
 			if time_left <= 0.0:
 				_ignored()
 
-## Tranquilo en la isla y creyendo en vos (los herejes no piden nada).
+## Tranquilo en la isla y creyendo en vos (los herejes no piden nada). Pescando, no: primero termina.
 func _can_ask() -> bool:
-	return v.is_idle() and not v.on_fire and not v.is_scared() and v.faith >= VillagerFaith.BELIEVES_AT
+	return v.is_idle() and not v.on_fire and not v.is_scared() and v.faith >= VillagerFaith.BELIEVES_AT \
+			and not v._fish.busy()
 
 ## Le pide algo ya, si tiene qué y no hay muchos pidiendo. force: aunque haya muchos (la consola
 ## de trucos). true si pidió.

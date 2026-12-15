@@ -10,9 +10,10 @@ class_name VillagerIdle
 ## Además reacciona a lo que hacés (ver react): festeja saltando y aplaudiendo cuando curás o
 ## resucitás a alguien o nace un bebé, y si cae un rayo cerca se tira al piso tapándose la cara.
 ## Eso sí lo deja todo (hasta caminando o charlando) y lo hace aunque no esté tranquilo.
+## Pescando (ver VillagerFish) también es un rato libre: el que lo empieza y lo termina es VillagerFish.
 ## Es una parte del aldeano (Villager la crea en _init): v es él. No se guarda.
 
-enum Act { NONE, SIT, SULK, STRETCH, YAWN, SCRATCH, GAZE, WAVE, DANCE, CHEER, DUCK }
+enum Act { NONE, SIT, SULK, STRETCH, YAWN, SCRATCH, GAZE, WAVE, DANCE, CHEER, DUCK, FISH }
 
 ## Lo que dura cada uno (los que se repiten, entre x e y segundos), sin contar lo que tarda en
 ## terminar (OUTRO: levantarse, bajar los brazos).
@@ -21,6 +22,7 @@ const TIME := {
 	Act.DANCE: Vector2(5.0, 8.0), Act.STRETCH: Vector2(2.6, 2.6), Act.YAWN: Vector2(2.4, 2.4),
 	Act.SCRATCH: Vector2(1.8, 1.8), Act.WAVE: Vector2(1.8, 1.8),
 	Act.CHEER: Vector2(2.7, 2.7), Act.DUCK: Vector2(2.6, 2.6),
+	Act.FISH: Vector2(3.0, 3.0),   # (Pescando dura lo que diga VillagerFish: ver fish)
 }
 const OUTRO := { Act.SIT: 0.6, Act.SULK: 0.7, Act.GAZE: 0.45, Act.DANCE: 0.4 }
 const NOTHING := 1.5          # Peso de quedarse parado nomás (los demás, ver _weights)
@@ -100,6 +102,13 @@ func wave_back(o: Villager) -> void:
 	_wave_cool = randf_range(WAVE_COOL.x, WAVE_COOL.y)
 	_begin(Act.WAVE)
 	t = -WAVE_BACK
+
+## Llegó a la orilla con la lanza (ver VillagerFish): pesca hasta que saque algo (lo termina
+## VillagerFish).
+func fish() -> void:
+	stop()
+	_begin(Act.FISH)
+	length = INF   # (Hasta que saque un pez: lo termina VillagerFish)
 
 ## Un amigo se puso a bailar al lado: se suma, al mismo compás.
 func join_dance(o: VillagerIdle) -> void:

@@ -473,6 +473,10 @@ func flinch(strength := 1.0) -> void:
 	_recoil = minf(1.5, strength)
 	_sneeze = 0.25
 
+## La punta de la lanza de pescar (coords globales, ver VillagerFish y RigIdle.spear).
+func spear_tip() -> Vector2:
+	return _idle.spear_tip()
+
 ## La punta del tallo que le brota de la cabeza (coords globales, ver RigFungus).
 func bloom_tip() -> Vector2:
 	return head.to_global(_fungus.stalk_tip())
@@ -498,6 +502,7 @@ func _process(dt: float) -> void:
 	_prev_vel = vel
 	_acc = _acc.lerp(acc.limit_length(MAX_ACC), 0.3)
 	if _zap_pose() or _frozen_pose():
+		_idle.spear(dt)
 		return
 
 	var ragdoll := villager.dragging or villager.falling or villager.in_water or villager.eaten or villager.dead \
@@ -683,6 +688,7 @@ func _process(dt: float) -> void:
 			j.vel = -absf(j.vel) * 0.25
 
 	_apply()
+	_idle.spear(dt)   # Ya con la mano en su lugar
 
 ## Con la espora, tics: sacudones de la cabeza y los brazos, cada vez más seguidos y más fuertes
 ## (brotando ya no: está duro).

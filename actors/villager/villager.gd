@@ -328,6 +328,8 @@ var _idle: VillagerIdle
 var activity: VillagerIdle:
 	get:
 		return _idle
+# --- Pescar (ver VillagerFish): con hambre va a la orilla con una lanza y saca peces ---
+var _fish: VillagerFish
 
 # --- Cómo es: cada uno tiene la piel un poco más clara u oscura (y más amarilla o rojiza), el
 # pelo de otro color y es un poco más alto o más bajo (ver set_looks y waterline.gdshader). Los
@@ -403,6 +405,7 @@ func _init() -> void:
 	_mood = VillagerMood.new(self)
 	_stats = VillagerStats.new(self)
 	_idle = VillagerIdle.new(self)
+	_fish = VillagerFish.new(self)
 	_burn = VillagerBurn.new(self)
 	_freeze = VillagerFreeze.new(self)
 	_flu = VillagerFlu.new(self)
@@ -687,6 +690,8 @@ func _walk_ai(dt: float) -> void:
 			return
 		if chat_with != null and _chat.chat_ai(dt):
 			return
+		if _fish.walk(dt):
+			return   # Va a pescar (ver VillagerFish)
 		if going_home and _home.walk_home(dt):
 			return
 		if _sleep.seek_sleep():
@@ -1993,6 +1998,7 @@ func _process(dt: float) -> void:
 	_mood.update(dt)
 	_sleep.update(dt)
 	_idle.update(dt)
+	_fish.update(dt)
 	_update_wards(dt)
 	_update_waterline()
 	_scared = maxf(0.0, _scared - dt)
