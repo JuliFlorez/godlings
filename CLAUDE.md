@@ -44,7 +44,9 @@ mecánicas están en `README.md`; la revisión de estructura y el plan de refact
 | `actors/villager/villager_stats.gd` (`VillagerStats`) | Un componente del aldeano: las estadísticas (por ahora el carisma: cae mejor charlando y contagia su fe). Una estadística nueva va acá. |
 | `actors/villager/tribe.gd` (`Tribe`) | Estático: el líder de la tribu (el más aceptado, por carisma y afinidad; `elect` lo llama `World`), y cuánto lo sigue cada uno en la fe (`follow`). |
 | `actors/villager/villager_sounds.gd`, `blood_pool.gd`, `zap_arcs.gd`, `ash_pile.gd`, `flames.gd`, `fight_cloud.gd` | Los sonidos sintetizados del aldeano y sus efectos (el charco de sangre, los chispazos del rayo, las cenizas, las llamas, la polvareda de las peleas). |
-| `actors/villager/villager_rig.gd` | El esqueleto 2D y lo que se dibuja encima (cara, pelo, ojos, hongos, rayos X). |
+| `actors/villager/villager_idle.gd` (`VillagerIdle`) | Un componente del aldeano: los ratos libres (quieto, se sienta, se estira, bosteza, se rasca la cabeza, mira el horizonte, saluda a un amigo o baila, según cómo anda). No se guarda. |
+| `actors/villager/villager_rig.gd` | El esqueleto 2D y lo que se dibuja encima (cara, pelo, ojos). Los hongos son `RigFungus` (`rig_fungus.gd`) y el esqueleto de los rayos X, `RigXRay` (`rig_xray.gd`). |
+| `actors/villager/rig_idle.gd` (`RigIdle`) | Cómo se ven los ratos libres en el esqueleto: poses armadas con claves en el tiempo (`_k`), mezcladas con la de caminar, y qué se dibuja encima de qué (la mano delante de la cara, las manos detrás de la espalda). Para ver cómo queda una pose sin abrir el juego, `tools/idle_frames.gd` saca una tira de cuadros de cerca. |
 | `actors/villager/relations.gd`, `genealogy.gd`, `names.gd` | Estáticos: afinidad y vínculos por número de carnet, con el historial; los que ya no están, para el árbol; nombres al azar. |
 | `actors/shark.gd` | El tiburón (en `World` se duplica hasta `Shark.MAX`). |
 | `weapons/` | Un nodo por poder, todos hijos de `Power` (`power.gd`: lo común, y `Power.all()` / `aiming()`): `Gun`, `Lightning`, `Fireball` (fuego), `Frost` (hielo), `Meteor`, `Tornado`, `Storm` (diluvio, no se apunta), `Quake` (terremoto, tampoco se apunta), `Plague`, `Spore`, `Cure`, `Feed`. `Charm` (Cupido, Discordia, Amistad) y `Miracle` (Resurrección, Escudo, Vacuna) van por `Kind`. `World._create_powers` los crea en el orden de la barra. |
@@ -142,7 +144,7 @@ sacrificios), su `locked_tooltip` es "Desbloquealo en la tienda (%d ofrendas y %
 
 ## Archivos grandes
 
-`villager.gd` (~2.000 líneas), `shark.gd` (~1.200) y `villager_rig.gd` (~1.150). Un sistema nuevo
+`villager.gd` (~2.000 líneas) y `shark.gd` (~1.200); `villager_rig.gd` anda cerca (~970). Un sistema nuevo
 del aldeano va en su propio componente, como `VillagerFlu` o `VillagerMood` (están en el Mapa): un
 `RefCounted` con `v` (el aldeano), que el aldeano crea en `_init()` y llama desde su loop. Lo que se
 usa desde afuera, el aldeano lo reenvía (`is_zombie()`, la propiedad `spore`...), así no cambian los

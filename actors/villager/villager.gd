@@ -323,6 +323,12 @@ var charisma: float:
 	set(value):
 		_stats.charisma = clampf(value, 0.0, 100.0)
 
+# --- Ratos libres (ver VillagerIdle): quieto, hace algo (se sienta, se estira, saluda, baila...) ---
+var _idle: VillagerIdle
+var activity: VillagerIdle:
+	get:
+		return _idle
+
 # --- Cómo es: cada uno tiene la piel un poco más clara u oscura (y más amarilla o rojiza), el
 # pelo de otro color y es un poco más alto o más bajo (ver set_looks y waterline.gdshader). Los
 # bebés salen parecidos a sus padres (ver inherit_looks). Se guarda con la partida.
@@ -394,6 +400,7 @@ func _init() -> void:
 	_sleep = VillagerSleep.new(self)
 	_mood = VillagerMood.new(self)
 	_stats = VillagerStats.new(self)
+	_idle = VillagerIdle.new(self)
 	_burn = VillagerBurn.new(self)
 	_freeze = VillagerFreeze.new(self)
 	_flu = VillagerFlu.new(self)
@@ -685,6 +692,9 @@ func _walk_ai(dt: float) -> void:
 		_hunger.seek_food(dt)
 		_home.seek_home(dt)
 		_chat.seek_chat(dt)
+	if _idle.busy():
+		_hold_still()   # Haciendo algo en el lugar: sentado, estirándose, bailando... (ver VillagerIdle)
+		return
 	# Asustado (ve venir un meteorito) se queda quieto mirándolo; prendido fuego (o escapándose
 	# del agua o de tu mano) corre sin parar
 	var hurry := on_fire or _flee > 0.0 or _scram > 0.0
@@ -760,6 +770,7 @@ func _walk_ai(dt: float) -> void:
 			if not _resting and randf() < rest:
 				_resting = true
 				wander_timer = randf_range(REST_TIME.x, REST_TIME.y)
+				_idle.start()   # Y capaz que hace algo mientras (ver VillagerIdle)
 			else:
 				_resting = false
 				_pick_dir()
@@ -1959,6 +1970,7 @@ func _process(dt: float) -> void:
 	_prayer.update(dt)
 	_mood.update(dt)
 	_sleep.update(dt)
+	_idle.update(dt)
 	_update_wards(dt)
 	_update_waterline()
 	_scared = maxf(0.0, _scared - dt)

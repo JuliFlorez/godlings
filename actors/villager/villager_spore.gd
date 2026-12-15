@@ -97,7 +97,7 @@ func spore_shows() -> bool:
 func is_zombie() -> bool:
 	return spore >= SPORE_ZOMBIE_AT and not v.dead
 
-## Lo que se le ve de la espora, 0..1 (ver waterline.gdshader y VillagerRig.Fungus).
+## Lo que se le ve de la espora, 0..1 (ver waterline.gdshader y RigFungus).
 func spore_look() -> float:
 	return spore_fx
 

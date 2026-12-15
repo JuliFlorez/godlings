@@ -411,8 +411,8 @@ de Sangre). Lo último de la fase:
 | CI | nada | gdlint, traducciones, compilar todo, 38 tests, una partida sola y 18 capturas comparadas |
 
 Lo que queda, de los hallazgos: llevar la lista de aldeanos en `World` y sintetizar los sonidos al
-cargar (punto 8), partir el README (punto 9), y `shark.gd` y `villager_rig.gd`, que siguen pasando
-las 1.000 líneas. Desde el editor: los nombres
+cargar (punto 8), partir el README (punto 9), y `shark.gd`, que sigue pasando las 1.000 líneas
+(`villager_rig.gd` bajó a ~970 al pasar los hongos y los rayos X a su archivo). Desde el editor: los nombres
 de los nodos de `world.tscn` y `company_name` en `export_presets.cfg`.
 
 ## Reglas para que no vuelva a pasar

@@ -1,0 +1,361 @@
+extends RefCounted
+class_name RigIdle
+## Cómo se ven en el esqueleto (ver VillagerRig) los ratos libres del aldeano (ver VillagerIdle).
+## Cada uno es una pose que se arma con claves en el tiempo (ver _k): con anticipación (antes de
+## estirarse se encoge, antes de sentarse se agacha), pasándose un poco y volviendo, y temblando
+## donde hace fuerza. Se mezcla con la de caminar (w) y los resortes de las articulaciones hacen el
+## resto: los brazos llegan un poco atrasados y se sacuden al frenar. Para llevarse la mano a la boca
+## el brazo se dibuja delante de la cabeza, y mirando el horizonte los brazos van detrás de la
+## espalda (ver _order).
+## Los ángulos de los brazos son cuánto bajan desde la pose T (rad; negativo, para arriba), igual
+## para los dos: el esqueleto se espeja al darse vuelta, así que el derecho es el de adelante.
+
+const BLEND_IN := 5.0         # Por segundo: entra en la pose...
+const BLEND_OUT := 4.0        # ...y sale si la deja de golpe
+const ARM_REST := VillagerRig.ARM_DOWN
+const ARM_K := 260.0          # Rigidez de los brazos en los gestos (saludando y bailando van firmes)
+
+# Sentado en la arena, con las piernas abiertas para los costados (un nene sentado en el piso)
+const SIT_DROP := 72.0        # Cuánto baja la cadera (px de la imagen)
+const SIT_SPLAY := 1.0        # Lo que se abren las piernas (rad)
+const SIT_LAP := 1.45         # Las manos en el regazo...
+const SIT_EASY := 1.15        # ...o los brazos sueltos al costado
+const SIT_SWAP := 0.45        # Rad/s: cada tanto cambia de una a la otra
+# Bajoneado: más hundido, los brazos colgando entre las piernas, la cabeza gacha y suspirando
+const SULK_DROP := 80.0
+const SULK_ARMS := 1.75
+const SULK_HEAD := 26.0
+const SIGH_EVERY := 4.5       # Segundos entre suspiros
+# Mirando el horizonte: las manos atrás, balanceándose en los talones
+const GAZE_ARMS := 1.62
+const GAZE_ROCK := 4.0        # px de la imagen
+const GAZE_ROCK_RATE := 1.7
+# Bailando: un saltito por golpe (ver VillagerIdle.DANCE_BEAT), pisando con un pie y con el otro
+const DANCE_HOP := 18.0
+const DANCE_LIFT := 0.45
+const DANCE_SWAY := 0.14
+const DANCE_ARMS := 0.75      # Lo que suben y bajan los brazos, uno y otro...
+const DANCE_FIGURE := 8       # ...y cada tantos golpes, los dos arriba sacudiéndolos
+
+var r: VillagerRig
+var w := 0.0                  # 0 = la pose de caminar, 1 = la del rato libre
+var _act := VillagerIdle.Act.NONE
+var _front := false           # El brazo de adelante se dibuja delante de la cabeza
+var _behind := false          # Los dos brazos, detrás del cuerpo
+
+# Lo que le suma al esqueleto, ya mezclado (ver VillagerRig._process)
+var rise := 0.0               # px de la imagen, para arriba
+var lean := 0.0               # Inclinación del cuerpo (rad)
+var lift_l := 0.0             # Pies levantados (veces VillagerRig.LIFT)
+var lift_r := 0.0
+
+# La pose sin mezclar
+var _rise := 0.0
+var _lean := 0.0
+var _lift_l := 0.0
+var _lift_r := 0.0
+var _sit := 0.0               # 0 parado .. 1 sentado (las piernas van con la cadera, abiertas)
+var _head_drop := 0.0         # px de la imagen, para abajo
+var _head_tilt := 0.0
+var _arm_l := ARM_REST
+var _arm_r := ARM_REST
+var _len_l := 1.0             # Largo de los brazos (menos: vienen hacia la cámara)
+var _len_r := 1.0
+var _arm_k := VillagerRig.ARM_WALK_K
+var _mouth := 0.0
+var _smile := NAN             # Cara que pone (ver VillagerRig.Mouth.mood; NAN: la suya)
+var _eyes_shut := false
+var _want_front := false
+var _want_behind := false
+
+func _init(rig: VillagerRig) -> void:
+	r = rig
+
+## Antes de poner la cadera (ver VillagerRig._process): arma la pose de ahora.
+func update(dt: float) -> void:
+	var idle := r.villager.activity
+	var want := idle.act if idle.t >= 0.0 else VillagerIdle.Act.NONE
+	if want != _act:
+		# Primero sale de la que tenía (si la terminó bien, ya está en la pose de caminar)
+		w = move_toward(w, 0.0, BLEND_OUT * dt)
+		if w <= 0.0:
+			_act = want
+	else:
+		w = move_toward(w, 1.0 if want != VillagerIdle.Act.NONE else 0.0, BLEND_IN * dt)
+	if _act == idle.act and _act != VillagerIdle.Act.NONE:
+		_pose(idle)
+	var k := smoothstep(0.0, 1.0, w)
+	rise = _rise * k
+	lean = _lean * k
+	lift_l = _lift_l * k
+	lift_r = _lift_r * k
+
+## Después de poner las piernas y la cabeza: sentado, las piernas van con la cadera.
+func place() -> void:
+	if w <= 0.0:
+		return
+	var sit := _sit * smoothstep(0.0, 1.0, w)
+	if sit > 0.0:
+		r.leg_l.position = r.leg_l.position.lerp(r.leg_l_rest, sit)
+		r.leg_r.position = r.leg_r.position.lerp(r.leg_r_rest, sit)
+	r.head.position.y += _head_drop * smoothstep(0.0, 1.0, w)
+
+## Después de la pose de caminar: los brazos, la cabeza, las piernas, la boca y los ojos.
+func aim() -> void:
+	_order(_want_front and w > 0.0, _want_behind and w > 0.0)
+	if w <= 0.0:
+		return
+	var k := smoothstep(0.0, 1.0, w)
+	r.j_arm_l.target = lerpf(r.j_arm_l.target, -_arm_l, k)
+	r.j_arm_r.target = lerpf(r.j_arm_r.target, _arm_r, k)
+	r.arm_l.scale.x *= lerpf(1.0, _len_l, k)
+	r.arm_r.scale.x *= lerpf(1.0, _len_r, k)
+	r.j_arm_l.walk_k = lerpf(r.j_arm_l.walk_k, _arm_k, k)
+	r.j_arm_r.walk_k = r.j_arm_l.walk_k
+	r.j_head.target += _head_tilt * k
+	var sit := _sit * k
+	r.j_leg_l.target = lerpf(r.j_leg_l.target, SIT_SPLAY, sit)
+	r.j_leg_r.target = lerpf(r.j_leg_r.target, -SIT_SPLAY, sit)
+	r._mouth.target = maxf(r._mouth.target, _mouth * k)
+	if not is_nan(_smile):
+		r._mouth.mood = lerpf(r._mouth.mood, _smile, k)
+	if _eyes_shut and k > 0.5 and is_instance_valid(r._blink):
+		r._blink.asleep = true
+
+## Qué se dibuja encima de qué: el brazo de adelante delante de la cabeza (la mano en la boca), o
+## los dos brazos detrás del cuerpo (las manos atrás). Lo de siempre: el cuerpo, los brazos y la
+## cabeza encima de todo.
+func _order(front: bool, behind: bool) -> void:
+	var hip := r.hip
+	var body: Node = hip.get_node("Sprite")
+	if front != _front:
+		_front = front
+		hip.move_child(r.arm_r, hip.get_child_count() - 1 if front else r.head.get_index())
+	if behind != _behind:
+		_behind = behind
+		if behind:
+			hip.move_child(r.arm_l, body.get_index())
+			hip.move_child(r.arm_r, body.get_index())
+		else:
+			hip.move_child(r.arm_r, body.get_index())
+			hip.move_child(r.arm_l, body.get_index())
+
+func _reset() -> void:
+	_rise = 0.0
+	_lean = 0.0
+	_lift_l = 0.0
+	_lift_r = 0.0
+	_sit = 0.0
+	_head_drop = 0.0
+	_head_tilt = 0.0
+	_arm_l = ARM_REST
+	_arm_r = ARM_REST
+	_len_l = 1.0
+	_len_r = 1.0
+	_arm_k = VillagerRig.ARM_WALK_K
+	_mouth = 0.0
+	_smile = NAN
+	_eyes_shut = false
+	_want_front = false
+	_want_behind = false
+
+func _pose(i: VillagerIdle) -> void:
+	_reset()
+	match _act:
+		VillagerIdle.Act.SIT:
+			_sitting(i, false)
+		VillagerIdle.Act.SULK:
+			_sitting(i, true)
+		VillagerIdle.Act.STRETCH:
+			_stretch(i.t)
+		VillagerIdle.Act.YAWN:
+			_yawn(i.t)
+		VillagerIdle.Act.SCRATCH:
+			_scratch(i.t)
+		VillagerIdle.Act.GAZE:
+			_gaze(i)
+		VillagerIdle.Act.WAVE:
+			_wave(i.t)
+		VillagerIdle.Act.DANCE:
+			_dance(i)
+
+## Se sienta en la arena: se agacha un poco, se deja caer (rebota apenas) y se queda sentado
+## con las piernas abiertas, cambiando cada tanto de las manos en el regazo a los brazos sueltos,
+## mirando para los costados. Para levantarse carga el peso de un lado y sube de un empujón.
+## Bajoneado (sad): más hundido, la cabeza gacha, los brazos colgando y suspirando.
+func _sitting(i: VillagerIdle, sad: bool) -> void:
+	var drop := SULK_DROP if sad else SIT_DROP
+	var rest := SULK_ARMS if sad else lerpf(SIT_LAP, SIT_EASY, smoothstep(-0.4, 0.4, sin(i.t * SIT_SWAP + i.vary)))
+	var t := i.t
+	if i.ending:
+		var e := i.end_t
+		_rise = _k(e, [Vector2(0.0, -drop), Vector2(0.18, -drop - 8.0), Vector2(0.45, 7.0), Vector2(0.6, 0.0)])
+		_lean = _k(e, [Vector2(0.0, 0.0), Vector2(0.18, 0.14), Vector2(0.45, -0.04), Vector2(0.6, 0.0)])
+		_sit = _k(e, [Vector2(0.0, 1.0), Vector2(0.18, 1.0), Vector2(0.42, 0.0)])
+		_arm_r = _k(e, [Vector2(0.0, rest), Vector2(0.18, 0.9), Vector2(0.45, 1.05), Vector2(0.6, ARM_REST)])
+		_arm_l = _k(e, [Vector2(0.0, rest), Vector2(0.18, 1.5), Vector2(0.45, 1.0), Vector2(0.6, ARM_REST)])
+		_head_drop = _k(e, [Vector2(0.0, SULK_HEAD if sad else 0.0), Vector2(0.3, 0.0)])
+		return
+	_rise = _k(t, [Vector2(0.0, 0.0), Vector2(0.18, -12.0), Vector2(0.5, -drop - 8.0), Vector2(0.68, -drop)])
+	_lean = _k(t, [Vector2(0.0, 0.0), Vector2(0.18, 0.06), Vector2(0.5, -0.07), Vector2(0.8, 0.0)])
+	_sit = _k(t, [Vector2(0.15, 0.0), Vector2(0.48, 1.0)])
+	var arms := _k(t, [Vector2(0.0, ARM_REST), Vector2(0.35, 0.75), Vector2(0.7, rest + 0.1), Vector2(0.95, rest)])
+	_arm_l = arms
+	_arm_r = arms
+	if sad:
+		_len_l = _k(t, [Vector2(0.4, 1.0), Vector2(0.9, 0.85)])
+		_len_r = _len_l
+		var sigh := pow(maxf(0.0, sin(t * TAU / SIGH_EVERY + i.vary)), 6.0)   # Un suspiro cada tanto
+		_rise += 7.0 * sigh
+		_head_drop = _k(t, [Vector2(0.3, 0.0), Vector2(1.0, SULK_HEAD)]) - 12.0 * sigh
+		_head_tilt = 0.1 * signf(sin(i.vary))
+		_smile = -0.8
+	else:
+		# Cada tanto se echa un poco para atrás y levanta la cabeza
+		var back := smoothstep(0.6, 1.0, sin(t * 0.31 + i.vary * 2.0)) * smoothstep(0.7, 1.2, t)
+		_lean += -0.05 * back
+		_head_drop = -6.0 * back
+
+## Se estira: se encoge un instante, sube los brazos bien abiertos parándose en puntas de pie,
+## con los ojos cerrados y la boca abierta, tiembla un poco de la fuerza y los suelta de golpe.
+func _stretch(t: float) -> void:
+	var arms := _k(t, [Vector2(0.0, ARM_REST), Vector2(0.3, 1.5), Vector2(0.95, -0.5), Vector2(1.55, -0.58),
+			Vector2(1.85, 1.42), Vector2(2.25, 1.18), Vector2(2.6, ARM_REST)])
+	var reach := _k(t, [Vector2(0.0, 1.0), Vector2(0.3, 0.94), Vector2(0.95, 1.15), Vector2(1.55, 1.18),
+			Vector2(1.85, 1.0)])
+	_rise = _k(t, [Vector2(0.0, 0.0), Vector2(0.3, -10.0), Vector2(0.95, 20.0), Vector2(1.55, 24.0),
+			Vector2(1.85, -8.0), Vector2(2.25, 2.0), Vector2(2.6, 0.0)])
+	var effort := smoothstep(0.9, 1.1, t) * (1.0 - smoothstep(1.5, 1.7, t))
+	arms += sin(t * 41.0) * 0.035 * effort
+	_rise += sin(t * 37.0) * 1.5 * effort
+	_arm_l = arms
+	_arm_r = arms + sin(t * 39.0) * 0.02 * effort
+	_len_l = reach
+	_len_r = reach
+	_lean = _k(t, [Vector2(0.95, 0.0), Vector2(1.25, 0.07), Vector2(1.55, -0.05), Vector2(1.85, 0.0)])
+	_head_drop = _k(t, [Vector2(0.0, 0.0), Vector2(0.3, 6.0), Vector2(0.95, -10.0), Vector2(1.55, -12.0),
+			Vector2(1.85, 4.0), Vector2(2.6, 0.0)])
+	_mouth = _k(t, [Vector2(0.7, 0.0), Vector2(1.1, 0.55), Vector2(1.5, 0.6), Vector2(1.8, 0.0)])
+	_eyes_shut = t > 0.8 and t < 1.75
+	_tiptoe()
+
+## Bosteza: toma aire, abre la boca bien grande cerrando los ojos y se la tapa con la mano
+## (dándose unas palmaditas), y al final sacude la cabeza para despabilarse.
+func _yawn(t: float) -> void:
+	_arm_r = _k(t, [Vector2(0.0, ARM_REST), Vector2(0.35, 1.0), Vector2(0.9, -2.15), Vector2(1.5, -2.2),
+			Vector2(1.95, 1.35), Vector2(2.4, ARM_REST)])
+	var pat := smoothstep(0.95, 1.05, t) * (1.0 - smoothstep(1.4, 1.5, t))
+	_arm_r += sin((t - 1.0) * TAU * 5.0) * 0.1 * pat
+	_len_r = _k(t, [Vector2(0.0, 1.0), Vector2(0.35, 0.95), Vector2(0.9, 0.75), Vector2(1.5, 0.75), Vector2(1.95, 1.0)])
+	_arm_l = _k(t, [Vector2(0.0, ARM_REST), Vector2(0.5, 0.95), Vector2(1.4, 0.9), Vector2(1.95, 1.3),
+			Vector2(2.4, ARM_REST)])
+	_mouth = _k(t, [Vector2(0.0, 0.0), Vector2(0.3, 0.25), Vector2(0.85, 1.0), Vector2(1.5, 1.0), Vector2(1.8, 0.0)])
+	_rise = _k(t, [Vector2(0.0, 0.0), Vector2(0.35, 8.0), Vector2(0.9, 10.0), Vector2(1.5, 6.0), Vector2(1.8, -4.0),
+			Vector2(2.4, 0.0)])
+	_head_drop = _k(t, [Vector2(0.0, 0.0), Vector2(0.4, -8.0), Vector2(0.9, -12.0), Vector2(1.5, -8.0),
+			Vector2(1.8, 2.0), Vector2(2.4, 0.0)])
+	var shake := clampf((t - 1.75) / 0.6, 0.0, 1.0)
+	if shake > 0.0 and shake < 1.0:
+		_head_tilt = sin(shake * TAU * 2.7) * 0.14 * (1.0 - shake)
+	_eyes_shut = t > 0.55 and t < 1.75
+	_want_front = t > 0.15 and t < 2.2   # Con el brazo todavía abajo: no se nota el cambio
+
+## Se rasca la cabeza: sube la mano hasta la sien (por delante, la cabeza es grande y la taparía),
+## se rasca rápido ladeando la cabeza para el otro lado, pensando, y la baja.
+func _scratch(t: float) -> void:
+	_arm_r = _k(t, [Vector2(0.0, ARM_REST), Vector2(0.3, 1.35), Vector2(0.65, -0.72), Vector2(1.35, -0.7),
+			Vector2(1.65, 1.35), Vector2(1.8, ARM_REST)])
+	_len_r = _k(t, [Vector2(0.0, 1.0), Vector2(0.65, 1.45), Vector2(1.35, 1.45), Vector2(1.65, 1.0)])
+	var rub := smoothstep(0.6, 0.7, t) * (1.0 - smoothstep(1.3, 1.4, t))
+	_arm_r += sin(t * TAU * 6.0) * 0.09 * rub
+	_len_r += sin(t * TAU * 6.0 + 1.0) * 0.05 * rub
+	_head_tilt = _k(t, [Vector2(0.0, 0.0), Vector2(0.6, -0.12), Vector2(1.35, -0.14), Vector2(1.7, 0.0)])
+	_arm_l = _k(t, [Vector2(0.0, ARM_REST), Vector2(0.6, 1.35), Vector2(1.5, 1.35), Vector2(1.8, ARM_REST)])
+	_arm_k = 160.0
+	_want_front = t > 0.1 and t < 1.75   # Con el brazo todavía abajo: no se nota el cambio
+
+## Mirando el horizonte: las manos atrás de la espalda, balanceándose en los talones, la cabeza
+## que va despacio de un lado al otro y, cada tanto, un respiro hondo.
+func _gaze(i: VillagerIdle) -> void:
+	var t := i.t
+	var arms := _k(t, [Vector2(0.0, ARM_REST), Vector2(0.5, GAZE_ARMS)])
+	var reach := _k(t, [Vector2(0.0, 1.0), Vector2(0.5, 0.78)])
+	if i.ending:
+		arms = _k(i.end_t, [Vector2(0.0, GAZE_ARMS), Vector2(0.45, ARM_REST)])
+		reach = _k(i.end_t, [Vector2(0.0, 0.78), Vector2(0.45, 1.0)])
+	_arm_l = arms
+	_arm_r = arms
+	_len_l = reach
+	_len_r = reach
+	_want_behind = arms > ARM_REST + 0.05
+	var on := smoothstep(0.3, 1.0, t) * (1.0 - (smoothstep(0.0, 0.3, i.end_t) if i.ending else 0.0))
+	var breath := pow(maxf(0.0, sin(t * TAU / 6.0 + i.vary)), 4.0)
+	_rise = (sin(t * GAZE_ROCK_RATE) * GAZE_ROCK + 6.0 * breath) * on
+	_lift_l = maxf(0.0, _rise) * 0.5 / VillagerRig.LIFT
+	_lift_r = _lift_l
+	_head_tilt = 0.1 * sin(t * 0.5 + i.vary) * on
+	_lean = 0.02 * sin(t * 0.5 + i.vary + 1.0) * on
+
+## Saluda a un amigo: un saltito, levanta la mano bien alto y la mueve de un lado al otro
+## sonriendo (y le dice "¡hola!" con la boca), y la baja.
+func _wave(t: float) -> void:
+	_arm_r = _k(t, [Vector2(0.0, ARM_REST), Vector2(0.25, -0.75), Vector2(0.38, -0.55), Vector2(1.25, -0.6),
+			Vector2(1.55, 1.4), Vector2(1.8, ARM_REST)])
+	var wave := smoothstep(0.3, 0.4, t) * (1.0 - smoothstep(1.15, 1.3, t))
+	_arm_r += sin((t - 0.35) * TAU * 2.6) * 0.26 * wave
+	_len_r = _k(t, [Vector2(0.0, 1.0), Vector2(0.3, 1.2), Vector2(1.3, 1.2), Vector2(1.6, 1.0)])
+	_want_front = t > 0.05 and t < 1.7   # La mano delante de la cabeza (detrás no se vería)
+	_arm_l = _k(t, [Vector2(0.0, ARM_REST), Vector2(0.3, 1.1), Vector2(1.4, 1.1), Vector2(1.8, ARM_REST)])
+	_rise = _k(t, [Vector2(0.0, 0.0), Vector2(0.12, -6.0), Vector2(0.3, 10.0), Vector2(0.45, 0.0)])
+	_head_tilt = _k(t, [Vector2(0.0, 0.0), Vector2(0.3, 0.1), Vector2(1.25, 0.1), Vector2(1.6, 0.0)])
+	_mouth = _k(t, [Vector2(0.3, 0.0), Vector2(0.42, 0.35), Vector2(0.62, 0.05), Vector2(0.78, 0.3), Vector2(0.95, 0.0)])
+	_smile = 0.9
+	_arm_k = ARM_K
+
+## Baila: un saltito en cada golpe pisando con un pie y con el otro, el cuerpo y la cabeza que se
+## mecen al revés, los brazos subiendo y bajando uno y otro, y cada tanto los dos arriba,
+## sacudiéndolos. Cantando, contento.
+func _dance(i: VillagerIdle) -> void:
+	var t := i.t
+	var b := t * VillagerIdle.DANCE_BEAT
+	var ph := b * PI                      # sin(ph): un golpe para cada lado
+	var on := smoothstep(0.0, 0.4, t)
+	if i.ending:
+		on *= 1.0 - smoothstep(0.0, VillagerIdle.OUTRO[VillagerIdle.Act.DANCE], i.end_t)
+	var s := sin(ph)
+	var hop := absf(s)
+	_rise = (DANCE_HOP * hop - 4.0) * on
+	_lift_l = maxf(0.0, s) * DANCE_LIFT * on
+	_lift_r = maxf(0.0, -s) * DANCE_LIFT * on
+	_lean = DANCE_SWAY * s * on
+	_head_tilt = -0.12 * sin(ph - 0.4) * on
+	_head_drop = 6.0 * absf(sin(ph - 0.5)) * on
+	var arm := sin(ph + 0.5)
+	var up := 1.0 if floori(b / DANCE_FIGURE) % 2 == 1 else 0.0   # Los dos arriba
+	var shimmy := sin(t * TAU * 5.0) * 0.15
+	_arm_l = lerpf(lerpf(ARM_REST, 0.3 - DANCE_ARMS * arm, on), -0.55 + shimmy, up * on)
+	_arm_r = lerpf(lerpf(ARM_REST, 0.3 + DANCE_ARMS * arm, on), -0.55 - shimmy, up * on)
+	_len_l = lerpf(1.0, 1.05, on)
+	_len_r = _len_l
+	_mouth = 0.25 * maxf(0.0, sin(ph * 2.0)) * on
+	_smile = 0.9
+	_arm_k = ARM_K
+
+## Puntas de pie: con el cuerpo arriba, los talones se despegan.
+func _tiptoe() -> void:
+	_lift_l = maxf(0.0, _rise) * 0.5 / VillagerRig.LIFT
+	_lift_r = _lift_l
+
+## El valor en t de una pista de claves (Vector2(segundo, valor), en orden), suavizado entre clave
+## y clave (arranca y frena despacio). Antes de la primera vale lo de la primera, y después de la
+## última, lo de la última.
+static func _k(t: float, keys: Array) -> float:
+	var a: Vector2 = keys[0]
+	if t <= a.x:
+		return a.y
+	for i in range(1, keys.size()):
+		var b: Vector2 = keys[i]
+		if t < b.x:
+			return lerpf(a.y, b.y, smoothstep(a.x, b.x, t))
+		a = b
+	return a.y

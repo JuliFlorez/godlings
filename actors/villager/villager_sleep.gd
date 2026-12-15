@@ -105,6 +105,7 @@ func update(dt: float) -> void:
 		_yawn = randf_range(YAWN_EVERY.x, YAWN_EVERY.y)
 		if v.chat_with == null and v.bubble_t <= 0.0 and v.is_idle():
 			v.say(Villager.Bubble.SLEEP, 1.4, false)
+			v.activity.yawn()   # Y bosteza tapándose la boca (ver VillagerIdle)
 
 ## De noche, el que no tiene casa se acuesta donde está; de día, muerto de sueño se va a su
 ## choza a dormir la siesta (o, si no tiene, se duerme donde está). true si se durmió.
