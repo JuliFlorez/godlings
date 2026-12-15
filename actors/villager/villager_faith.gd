@@ -138,6 +138,9 @@ func update(dt: float) -> void:
 	add_fear(-FEAR_FADE * (FEAR_FADE_CHAT if v.chat_with else 1.0) * dt)
 	if _creepy_sky():
 		add_fear(FEAR_CREEPY * dt)
+	if v.activity.reacting():
+		_worship = maxf(0.0, _worship - dt)
+		return   # Festejando o tirado en el piso del susto (ver VillagerIdle.react): ni te mira
 	if _worship > 0.0:
 		# Viendo un ritual en el altar: de rodillas, rezando para ese lado
 		_worship -= dt

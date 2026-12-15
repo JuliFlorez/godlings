@@ -10,6 +10,7 @@ static var _bite: AudioStreamWAV
 static var _cough: AudioStreamWAV
 static var _burst: AudioStreamWAV
 static var _punch: AudioStreamWAV
+static var _claps: Array[AudioStreamWAV] = []
 
 ## Un bla-bla al azar de los que hay (son varios, así no suenan todos iguales).
 static func babble() -> AudioStreamWAV:
@@ -47,6 +48,13 @@ static func punch() -> AudioStreamWAV:
 	if _punch == null:
 		_punch = _make_punch()
 	return _punch
+
+## Una palmada (de las que hay, al azar: así no suenan todas iguales).
+static func clap() -> AudioStreamWAV:
+	if _claps.is_empty():
+		for i in 3:
+			_claps.append(_make_clap())
+	return _claps.pick_random()
 
 # ---- Cómo suenan ----
 ## Una piña: un golpe seco y grave, con un chasquido al principio.
@@ -180,3 +188,25 @@ static func _make_burst() -> AudioStreamWAV:
 		var env := minf(1.0, k * 80.0) * pow(1.0 - k, 2.0)
 		buf[i] = (lp * 1.6 + sin(ph) * 0.8 * pow(1.0 - k, 4.0)) * env
 	return Synth.wav(buf, rate, 0.9)
+
+## Una palmada: un chasquido de ruido, sin lo muy grave ni lo muy agudo, con un par de rebotes
+## cortitos al principio (las manos no chocan de una sola vez).
+static func _make_clap() -> AudioStreamWAV:
+	var rate := 22050
+	var n := int(rate * 0.09)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var lo := 0.0
+	var hi := 0.0
+	var hits := [0.0, randf_range(0.006, 0.009), randf_range(0.013, 0.018)]
+	for i in n:
+		var s := float(i) / rate
+		var noise := randf_range(-1.0, 1.0)
+		hi = lerpf(hi, noise, 0.55)
+		lo = lerpf(lo, hi, 0.12)
+		var env := 0.0
+		for h: float in hits:
+			if s >= h:
+				env = maxf(env, exp(-(s - h) * (90.0 if h > 0.0 else 45.0)) * (1.0 if h == 0.0 else 0.7))
+		buf[i] = (hi - lo) * env * minf(1.0, s * rate / 12.0)
+	return Synth.wav(buf, rate, 1.4)

@@ -1,12 +1,13 @@
 extends RefCounted
 class_name RigIdle
-## Cómo se ven en el esqueleto (ver VillagerRig) los ratos libres del aldeano (ver VillagerIdle).
+## Cómo se ven en el esqueleto (ver VillagerRig) los ratos libres del aldeano y sus reacciones (festejar,
+## tirarse al piso; ver VillagerIdle).
 ## Cada uno es una pose que se arma con claves en el tiempo (ver _k): con anticipación (antes de
 ## estirarse se encoge, antes de sentarse se agacha), pasándose un poco y volviendo, y temblando
 ## donde hace fuerza. Se mezcla con la de caminar (w) y los resortes de las articulaciones hacen el
 ## resto: los brazos llegan un poco atrasados y se sacuden al frenar. Para llevarse la mano a la boca
-## el brazo se dibuja delante de la cabeza, y mirando el horizonte los brazos van detrás de la
-## espalda (ver _order).
+## el brazo se dibuja delante de la cabeza (los dos, para taparse la cara), y mirando el horizonte
+## los brazos van detrás de la espalda (ver _order).
 ## Los ángulos de los brazos son cuánto bajan desde la pose T (rad; negativo, para arriba), igual
 ## para los dos: el esqueleto se espeja al darse vuelta, así que el derecho es el de adelante.
 
@@ -36,11 +37,24 @@ const DANCE_LIFT := 0.45
 const DANCE_SWAY := 0.14
 const DANCE_ARMS := 0.75      # Lo que suben y bajan los brazos, uno y otro...
 const DANCE_FIGURE := 8       # ...y cada tantos golpes, los dos arriba sacudiéndolos
+# Festejando: dos saltos con los brazos arriba y aplausos delante de la panza
+const CHEER_HOP := 44.0
+const CHEER_ARMS := 0.55      # Los brazos arriba y abiertos (para arriba desde la pose T; más, la cabeza los tapa)
+const CHEER_REACH := 1.2
+const CLAP_OPEN := 1.25       # Aplaudiendo: las manos separadas...
+const CLAP_SHUT := 1.95       # ...y juntas (pasadas de la vertical: se cruzan por delante)
+const CLAP_REACH := 0.9
+# Tirado al piso del susto: agachado, tapándose la cara con las dos manos
+const DUCK_DROP := 78.0
+const DUCK_ARMS := 2.05       # Las manos en la cara, tapándose los ojos (para arriba, pasadas de la vertical)...
+const DUCK_PEEK := 2.3        # ...y un poco más abajo, espiando por arriba
+const DUCK_REACH := 1.1
 
 var r: VillagerRig
 var w := 0.0                  # 0 = la pose de caminar, 1 = la del rato libre
 var _act := VillagerIdle.Act.NONE
 var _front := false           # El brazo de adelante se dibuja delante de la cabeza
+var _both := false            # Los dos, delante de la cabeza
 var _behind := false          # Los dos brazos, detrás del cuerpo
 
 # Lo que le suma al esqueleto, ya mezclado (ver VillagerRig._process)
@@ -55,6 +69,7 @@ var _lean := 0.0
 var _lift_l := 0.0
 var _lift_r := 0.0
 var _sit := 0.0               # 0 parado .. 1 sentado (las piernas van con la cadera, abiertas)
+var _squat := 0.0             # 0 parado .. 1 agachado (las rodillas un poco abiertas, el cuerpo las tapa)
 var _head_drop := 0.0         # px de la imagen, para abajo
 var _head_tilt := 0.0
 var _arm_l := ARM_REST
@@ -66,6 +81,7 @@ var _mouth := 0.0
 var _smile := NAN             # Cara que pone (ver VillagerRig.Mouth.mood; NAN: la suya)
 var _eyes_shut := false
 var _want_front := false
+var _want_both := false
 var _want_behind := false
 
 func _init(rig: VillagerRig) -> void:
@@ -102,7 +118,7 @@ func place() -> void:
 
 ## Después de la pose de caminar: los brazos, la cabeza, las piernas, la boca y los ojos.
 func aim() -> void:
-	_order(_want_front and w > 0.0, _want_behind and w > 0.0)
+	_order(_want_front and w > 0.0, _want_both and w > 0.0, _want_behind and w > 0.0)
 	if w <= 0.0:
 		return
 	var k := smoothstep(0.0, 1.0, w)
@@ -116,18 +132,32 @@ func aim() -> void:
 	var sit := _sit * k
 	r.j_leg_l.target = lerpf(r.j_leg_l.target, SIT_SPLAY, sit)
 	r.j_leg_r.target = lerpf(r.j_leg_r.target, -SIT_SPLAY, sit)
+	var squat := _squat * k   # Agachado: las rodillas un poco abiertas, en el lugar
+	r.j_leg_l.target = lerpf(r.j_leg_l.target, VillagerRig.KNEEL_SPLAY, squat)
+	r.j_leg_r.target = lerpf(r.j_leg_r.target, -VillagerRig.KNEEL_SPLAY, squat)
 	r._mouth.target = maxf(r._mouth.target, _mouth * k)
 	if not is_nan(_smile):
 		r._mouth.mood = lerpf(r._mouth.mood, _smile, k)
 	if _eyes_shut and k > 0.5 and is_instance_valid(r._blink):
 		r._blink.asleep = true
 
-## Qué se dibuja encima de qué: el brazo de adelante delante de la cabeza (la mano en la boca), o
-## los dos brazos detrás del cuerpo (las manos atrás). Lo de siempre: el cuerpo, los brazos y la
-## cabeza encima de todo.
-func _order(front: bool, behind: bool) -> void:
+## Qué se dibuja encima de qué: el brazo de adelante delante de la cabeza (la mano en la boca), los
+## dos (tapándose la cara), o los dos brazos detrás del cuerpo (las manos atrás). Lo de siempre: el
+## cuerpo, los brazos y la cabeza encima de todo.
+func _order(front: bool, both: bool, behind: bool) -> void:
 	var hip := r.hip
 	var body: Node = hip.get_node("Sprite")
+	if both != _both:
+		_both = both
+		if both:
+			_front = false   # (El de adelante va último igual)
+			hip.move_child(r.arm_l, hip.get_child_count() - 1)
+			hip.move_child(r.arm_r, hip.get_child_count() - 1)
+		else:
+			hip.move_child(r.arm_l, r.head.get_index())
+			hip.move_child(r.arm_r, r.head.get_index())
+	if both:
+		return
 	if front != _front:
 		_front = front
 		hip.move_child(r.arm_r, hip.get_child_count() - 1 if front else r.head.get_index())
@@ -157,6 +187,8 @@ func _reset() -> void:
 	_smile = NAN
 	_eyes_shut = false
 	_want_front = false
+	_want_both = false
+	_squat = 0.0
 	_want_behind = false
 
 func _pose(i: VillagerIdle) -> void:
@@ -178,6 +210,10 @@ func _pose(i: VillagerIdle) -> void:
 			_wave(i.t)
 		VillagerIdle.Act.DANCE:
 			_dance(i)
+		VillagerIdle.Act.CHEER:
+			_cheer(i.t)
+		VillagerIdle.Act.DUCK:
+			_duck(i.t)
 
 ## Se sienta en la arena: se agacha un poco, se deja caer (rebota apenas) y se queda sentado
 ## con las piernas abiertas, cambiando cada tanto de las manos en el regazo a los brazos sueltos,
@@ -340,6 +376,69 @@ func _dance(i: VillagerIdle) -> void:
 	_mouth = 0.25 * maxf(0.0, sin(ph * 2.0)) * on
 	_smile = 0.9
 	_arm_k = ARM_K
+
+## Festeja (ver VillagerIdle.react): se agacha, pega dos saltos con los brazos bien arriba y
+## abiertos, y aplaude delante de la panza, rebotando en cada palmada (suenan en
+## VillagerIdle.CLAPS). Con la boca abierta, contento.
+func _cheer(t: float) -> void:
+	var claps: Array = VillagerIdle.CLAPS
+	var first: float = claps[0]
+	var last: float = claps[claps.size() - 1]
+	var every: float = claps[1] - first
+	_rise = _k(t, [Vector2(0.0, 0.0), Vector2(0.12, -12.0), Vector2(0.32, CHEER_HOP), Vector2(0.5, -9.0),
+			Vector2(0.6, -10.0), Vector2(0.8, CHEER_HOP * 0.85), Vector2(0.98, -6.0), Vector2(1.1, 0.0)])
+	var air := maxf(0.0, _rise) / VillagerRig.LIFT
+	_lift_l = air * 0.9
+	_lift_r = air * 0.8
+	var up := _k(t, [Vector2(0.0, ARM_REST), Vector2(0.12, 1.5), Vector2(0.3, -CHEER_ARMS), Vector2(0.5, -CHEER_ARMS + 0.3),
+			Vector2(0.8, -CHEER_ARMS), Vector2(0.95, -CHEER_ARMS + 0.25)])
+	# Aplaudiendo: de las manos separadas a juntas, con un golpe en cada palmada
+	var ph := (t - first) / every
+	var hit := pow(0.5 + 0.5 * cos(ph * TAU), 4.0)
+	var clap := lerpf(CLAP_OPEN, CLAP_SHUT, hit)
+	var clapping := smoothstep(0.92, 1.08, t) * (1.0 - smoothstep(last + 0.1, last + 0.35, t))
+	var arms := lerpf(up, clap, clapping)
+	arms = lerpf(arms, ARM_REST, smoothstep(last + 0.1, last + 0.45, t))
+	_arm_l = arms
+	_arm_r = arms
+	_len_l = lerpf(_k(t, [Vector2(0.12, 1.0), Vector2(0.3, CHEER_REACH)]), CLAP_REACH, clapping)
+	_len_r = _len_l
+	if t > first - 0.1:
+		_rise += 4.0 * hit * clapping
+	_head_drop = _k(t, [Vector2(0.1, 0.0), Vector2(0.32, -8.0), Vector2(0.5, 3.0), Vector2(0.8, -8.0), Vector2(1.0, 0.0)]) \
+			+ 3.0 * hit * clapping
+	_head_tilt = 0.08 * sin(t * 5.0) * clapping
+	# "¡Eh!" en cada salto
+	_mouth = _k(t, [Vector2(0.1, 0.0), Vector2(0.3, 0.3), Vector2(0.5, 0.1), Vector2(0.8, 0.3), Vector2(1.0, 0.0)])
+	_smile = 1.0
+	_arm_k = ARM_K * 1.4
+
+## Se tira al piso (le cayó un rayo cerca, ver VillagerIdle.react): pega un respingo, se agacha
+## de golpe tapándose la cara con las dos manos y se queda temblando con los ojos cerrados. Después
+## espía entre los dedos para los dos lados y, de a poco, se levanta.
+func _duck(t: float) -> void:
+	_rise = _k(t, [Vector2(0.0, 0.0), Vector2(0.08, 10.0), Vector2(0.3, -DUCK_DROP - 6.0), Vector2(0.4, -DUCK_DROP),
+			Vector2(1.95, -DUCK_DROP), Vector2(2.4, 3.0), Vector2(2.6, 0.0)])
+	_squat = _k(t, [Vector2(0.08, 0.0), Vector2(0.3, 1.0), Vector2(1.95, 1.0), Vector2(2.35, 0.0)])
+	var shake := smoothstep(0.35, 0.5, t) * (1.0 - smoothstep(1.3, 1.5, t))
+	_rise += sin(t * 47.0) * 2.0 * shake
+	var arms := _k(t, [Vector2(0.0, ARM_REST), Vector2(0.08, 0.2), Vector2(0.32, -DUCK_ARMS), Vector2(1.45, -DUCK_ARMS),
+			Vector2(1.6, -DUCK_PEEK), Vector2(1.95, -DUCK_PEEK), Vector2(2.3, 1.0), Vector2(2.6, ARM_REST)])
+	_arm_l = arms + sin(t * 43.0) * 0.04 * shake
+	_arm_r = arms + sin(t * 39.0 + 1.0) * 0.04 * shake
+	var reach := _k(t, [Vector2(0.08, 1.0), Vector2(0.32, DUCK_REACH), Vector2(1.95, DUCK_REACH), Vector2(2.3, 1.0)])
+	_len_l = reach
+	_len_r = reach
+	_want_both = t > 0.06 and t < 2.35
+	_head_drop = _k(t, [Vector2(0.08, -4.0), Vector2(0.35, 10.0), Vector2(1.45, 10.0), Vector2(1.7, 2.0), Vector2(2.4, 0.0)])
+	# Espiando: mira para un lado y para el otro
+	var peek := smoothstep(1.5, 1.6, t) * (1.0 - smoothstep(1.9, 2.05, t))
+	_head_tilt = sin((t - 1.55) * TAU * 1.4) * 0.12 * peek
+	_lean = _k(t, [Vector2(0.08, -0.05), Vector2(0.35, 0.06), Vector2(1.9, 0.06), Vector2(2.3, 0.0)])
+	_mouth = _k(t, [Vector2(0.0, 0.0), Vector2(0.06, 0.8), Vector2(0.3, 0.4), Vector2(1.9, 0.3), Vector2(2.3, 0.0)])
+	_smile = -0.7
+	_eyes_shut = t > 0.3 and t < 1.55
+	_arm_k = ARM_K * 1.4
 
 ## Puntas de pie: con el cuerpo arriba, los talones se despegan.
 func _tiptoe() -> void:

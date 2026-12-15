@@ -1568,6 +1568,7 @@ func cure() -> bool:
 	var cured := flu_cured or spore_cured or burns
 	if cured and not zombie:
 		_faith.thank(VillagerFaith.FAITH_CURED, true)
+		VillagerIdle.celebrate([self], body_center())   # Salta y aplaude, y los que lo quieren también
 	if flu_cured or spore_cured:
 		answer_prayers(VillagerPrayer.Ask.CURE)   # Si lo pedía él, o alguien que lo quiere
 	return cured
@@ -1796,6 +1797,7 @@ func _celebrate(bonds: Array, alive: Dictionary) -> void:
 	add_faith(FAITH_RISEN)
 	add_mood(MOOD_RISEN, "Volvió de la muerte")
 	say(Bubble.HEART, VillagerFaith.THANKS_TIME, false)
+	_idle.react(VillagerIdle.Act.CHEER, 1.0)   # Cuando se le pasa la sorpresa (ver _come_back), festeja
 	var partner := 0
 	var friends := {}
 	for r: Array in bonds:
@@ -1817,12 +1819,17 @@ func _celebrate(bonds: Array, alive: Dictionary) -> void:
 			o.add_faith(FAITH_RISEN_FAMILY)
 			o.add_mood(MOOD_RISEN_FAMILY, "Resucitaste a alguien de su familia")
 			o.say(Bubble.HEART, VillagerFaith.THANKS_TIME * 1.5, false)
+			o.activity.react(VillagerIdle.Act.CHEER, randf_range(0.6, 1.0))   # (Los que rezaban, al levantarse)
 		elif friends.has(id):
 			o.add_faith(FAITH_RISEN_FRIEND)
 			o.add_mood(MOOD_RISEN_FRIEND, "Resucitaste a un amigo")
 			o.say(Bubble.HEART, VillagerFaith.THANKS_TIME, false)
+			if seen > 0.0:
+				o.activity.react(VillagerIdle.Act.CHEER, randf_range(0.6, 1.0))
 		elif seen > 0.0 and not heretic:
 			o.add_faith(FAITH_RISEN_SEEN * seen)
+			if o.creed() != VillagerFaith.Creed.TERRIFIED and randf() < VillagerIdle.CHEER_SEEN * seen:
+				o.activity.react(VillagerIdle.Act.CHEER, randf_range(0.6, 1.0))
 		if heretic:
 			o.add_fear(FEAR_RISEN_HERETIC * seen if seen > 0.0 else FEAR_RISEN_HEARD)
 			if seen > 0.0:

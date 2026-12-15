@@ -158,6 +158,7 @@ func _birth(world: World, a: Villager, b: Villager) -> void:
 	for p: Villager in [a, b]:
 		p.baby_cool = VillagerAge.BABY_COOLDOWN
 	Relations.note_birth(a, b)
+	VillagerIdle.celebrate([a, b], door())   # Los padres, al salir; la familia y los que lo ven, ya
 	Game.say("¡Nació un bebé!", get_global_transform_with_canvas().origin + Vector2(0, HUT_TOP * HUT_SCALE), Relations.color(Relations.Kind.COUPLE))
 	for i in 4:
 		var h := Coconut.Heart.new()

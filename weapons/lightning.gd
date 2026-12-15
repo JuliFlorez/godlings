@@ -211,6 +211,9 @@ func _strike(at: Vector2) -> void:
 		_bolts.append(_make_arc(src.body_center(), next.body_center(), delay))
 		get_tree().create_timer(delay).timeout.connect(_zap_later.bind(next))
 
+	# Los que están cerca (y no les pegó) se tiran al piso tapándose la cara
+	VillagerIdle.duck_from(get_tree(), at)
+
 	if not victims.is_empty():
 		_buzz.pitch_scale = randf_range(0.92, 1.08)
 		_buzz.play()

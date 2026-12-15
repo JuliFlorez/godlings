@@ -7,9 +7,12 @@ class_name VillagerIdle
 ## amigos que andan cerca, a veces, se suman). Si pasa cerca un amigo, lo saluda con la mano y el
 ## otro le contesta. Si pasa algo (lo llaman a charlar, le da hambre, se asusta, lo agarrás...), lo
 ## deja y sigue con lo suyo. Cómo se ve cada cosa lo dibuja RigIdle.
+## Además reacciona a lo que hacés (ver react): festeja saltando y aplaudiendo cuando curás o
+## resucitás a alguien o nace un bebé, y si cae un rayo cerca se tira al piso tapándose la cara.
+## Eso sí lo deja todo (hasta caminando o charlando) y lo hace aunque no esté tranquilo.
 ## Es una parte del aldeano (Villager la crea en _init): v es él. No se guarda.
 
-enum Act { NONE, SIT, SULK, STRETCH, YAWN, SCRATCH, GAZE, WAVE, DANCE }
+enum Act { NONE, SIT, SULK, STRETCH, YAWN, SCRATCH, GAZE, WAVE, DANCE, CHEER, DUCK }
 
 ## Lo que dura cada uno (los que se repiten, entre x e y segundos), sin contar lo que tarda en
 ## terminar (OUTRO: levantarse, bajar los brazos).
@@ -17,6 +20,7 @@ const TIME := {
 	Act.SIT: Vector2(7.0, 15.0), Act.SULK: Vector2(7.0, 14.0), Act.GAZE: Vector2(4.0, 8.0),
 	Act.DANCE: Vector2(5.0, 8.0), Act.STRETCH: Vector2(2.6, 2.6), Act.YAWN: Vector2(2.4, 2.4),
 	Act.SCRATCH: Vector2(1.8, 1.8), Act.WAVE: Vector2(1.8, 1.8),
+	Act.CHEER: Vector2(2.7, 2.7), Act.DUCK: Vector2(2.6, 2.6),
 }
 const OUTRO := { Act.SIT: 0.6, Act.SULK: 0.7, Act.GAZE: 0.45, Act.DANCE: 0.4 }
 const NOTHING := 1.5          # Peso de quedarse parado nomás (los demás, ver _weights)
@@ -31,6 +35,13 @@ const DANCE_BEAT := 2.2       # Golpes por segundo (ver RigIdle)
 const DANCE_TURN := 4         # Se da vuelta cada tantos golpes
 const SCRATCH_ASK := 0.5      # Rascándose la cabeza, a veces le sale un signo de pregunta
 const TIRED_AT := 35.0        # Con este cansancio empieza a bostezar y a sentarse más
+const CHEER_WAIT := 30.0      # Si no puede festejar ahora (está en su choza), lo hace al salir si es antes de esto
+const CHEER_FRIEND := 0.85   # Festeja lo que le hiciste a un amigo, si lo vio...
+const CHEER_SEEN := 0.6      # ...y si te cree, lo que le hiciste a cualquiera (bien de cerca; de lejos, menos)
+const CLAPS := [1.12, 1.4, 1.68, 1.96, 2.24]   # Cuándo choca las manos festejando (ver RigIdle._cheer)
+const CLAP_DB := -14.0
+const DUCK_RADIUS := 230.0    # Se tira al piso si el rayo cae así de cerca...
+const DUCK_LAG := 1.0 / 1800.0   # ...un poquito después cuanto más lejos (segundos por px)
 
 var act := Act.NONE
 var t := 0.0                  # Segundos desde que empezó (negativo: todavía no arrancó, ver wave_back)
@@ -42,6 +53,9 @@ var _friend: Villager         # A quién saluda
 var _wave_cool := 0.0
 var _look := 0.0
 var _beat := 0
+var _claps := 0               # Las palmas que ya sonaron
+var _pending := Act.NONE      # El festejo que quedó para cuando pueda...
+var _pending_t := 0.0         # ...si es antes de esto
 
 var v: Villager
 
@@ -97,6 +111,70 @@ func join_dance(o: VillagerIdle) -> void:
 	_beat = floori(t * DANCE_BEAT / DANCE_TURN)
 	v.rig.set_facing_left(o.v.global_position.x < v.global_position.x)   # Mirando al que empezó
 
+## Reacciona a algo que hiciste (a dentro de delay segundos): festeja (CHEER) o se tira al piso
+## (DUCK). Deja lo que estaba haciendo, aunque estuviera caminando, charlando o comiendo. Si
+## ahora no puede festejar (está en su choza), festeja al salir (si sale pronto, ver CHEER_WAIT).
+func react(a: Act, delay := 0.0) -> void:
+	if act == a or (act == Act.DUCK and a == Act.CHEER):
+		return   # Ya lo está haciendo (o está tirado en el piso del susto)
+	if not _can_react():
+		if a == Act.CHEER and v.is_alive():
+			_pending = a
+			_pending_t = CHEER_WAIT
+		return
+	_pending = Act.NONE
+	if v.chat_with:
+		v.end_chat()
+	if v.food:
+		v.food.release_eater()
+	stop()
+	_begin(a)
+	t = -delay
+
+## Le hiciste un milagro a people (los curaste, nacieron sus hijos...) en at: festejan ellos (si
+## están en su choza, al salir), su familia y sus amigos (los amigos, si lo vieron) y, a veces, los
+## que te creen y lo vieron. Los herejes, no.
+static func celebrate(people: Array, at: Vector2) -> void:
+	for p: Villager in people:
+		p.activity.react(Act.CHEER, randf_range(0.2, 0.4))
+	if people.is_empty():
+		return
+	for node in people[0].get_tree().get_nodes_in_group("villager"):
+		var o := node as Villager
+		if o == null or o in people or not o.is_alive() or o.is_zombie() or o.creed() == VillagerFaith.Creed.HERETIC:
+			continue
+		var seen := o.witness(at)
+		var chance := 0.0
+		for p: Villager in people:
+			if _kin(o, p):
+				chance = 1.0
+			elif seen > 0.0 and Relations.kind(o, p) in [Relations.Kind.FRIEND, Relations.Kind.COUPLE]:
+				chance = maxf(chance, CHEER_FRIEND)
+		if seen > 0.0 and o.creed() in [VillagerFaith.Creed.DEVOUT, VillagerFaith.Creed.ZEALOT]:
+			chance = maxf(chance, CHEER_SEEN * seen)
+		if randf() < chance:
+			o.activity.react(Act.CHEER, randf_range(0.3, 0.8))
+
+## Si cae un rayo en at, los que están cerca se tiran al piso (los más lejos, un poquito después).
+static func duck_from(tree: SceneTree, at: Vector2) -> void:
+	for node in tree.get_nodes_in_group("villager"):
+		var o := node as Villager
+		if o == null or not o.is_alive():
+			continue
+		var d := o.body_center().distance_to(at)
+		if d <= DUCK_RADIUS:
+			o.activity.react(Act.DUCK, d * DUCK_LAG + randf_range(0.0, 0.08))
+
+## Son familia: padre e hijo, o hermanos.
+static func _kin(a: Villager, b: Villager) -> bool:
+	return a.id_number in b.parents or b.id_number in a.parents \
+			or a.parents.any(func(p: int) -> bool: return p in b.parents)
+
+## Festejando o tirado en el piso (ya arrancó): ni te reza ni se agacha por tu mano (ver
+## VillagerFaith.update).
+func reacting() -> bool:
+	return (act == Act.CHEER or act == Act.DUCK) and t >= 0.0
+
 ## Lo deja de una (lo agarraron, se asustó, lo llamaron...): el esqueleto se acomoda solo.
 func stop() -> void:
 	act = Act.NONE
@@ -105,19 +183,33 @@ func stop() -> void:
 
 func update(dt: float) -> void:
 	_wave_cool = maxf(0.0, _wave_cool - dt)
+	if _pending != Act.NONE:
+		_pending_t -= dt
+		if _pending_t <= 0.0 or not v.is_alive():
+			_pending = Act.NONE
+		elif act != Act.CHEER and act != Act.DUCK and _can_react():
+			react(_pending, randf_range(0.3, 0.7))   # Salió de la choza: ahora sí
 	if act == Act.NONE:
 		_look -= dt
 		if _look <= 0.0:
 			_look = WAVE_LOOK
 			_look_for_friend()
 		return
-	if not _free():
+	if act == Act.CHEER or act == Act.DUCK:
+		if t >= 0.0 and not _can_react():
+			stop()   # Lo agarraron, se prendió fuego...
+			return
+	elif not _free():
 		stop()
 		return
 	t += dt
 	if t < 0.0:
 		return
 	match act:
+		Act.CHEER:
+			while _claps < CLAPS.size() and t >= CLAPS[_claps]:
+				_claps += 1
+				_clap()
 		Act.WAVE:
 			if is_instance_valid(_friend):
 				v.rig.set_facing_left(_friend.global_position.x < v.global_position.x)
@@ -144,6 +236,23 @@ func _free() -> bool:
 			and not v.is_scared() and v._flee <= 0.0 and v._scram <= 0.0 and v.pose == VillagerFaith.Pose.NONE \
 			and not v.is_zombie() and not v.is_fighting() and v.zap_state == VillagerBurn.Zap.NONE and v.rig != null
 
+## Puede reaccionar a lo que hiciste: parado o caminando en la isla, sin nada que lo apure (como
+## _free, pero charlando, comiendo, asustado o rezando también).
+func _can_react() -> bool:
+	return v.is_alive() and v.is_idle() and not v.going_home and not v.on_fire and v._flee <= 0.0 \
+			and v._scram <= 0.0 and not v.is_zombie() and not v.is_fighting() and not v.is_rising() \
+			and v.zap_state == VillagerBurn.Zap.NONE and v.rig != null
+
+## Una palmada (festejando).
+func _clap() -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = VillagerSounds.clap()
+	p.volume_db = CLAP_DB
+	p.pitch_scale = randf_range(0.9, 1.12)
+	v.add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+
 func _begin(a: Act) -> void:
 	act = a
 	t = 0.0
@@ -153,8 +262,14 @@ func _begin(a: Act) -> void:
 	var span: Vector2 = TIME[a]
 	length = randf_range(span.x, span.y)
 	_beat = 0
+	_claps = 0
 	v._resting = true
 	match a:
+		Act.CHEER:
+			if v.bubble == Villager.Bubble.NONE:
+				v.say(Villager.Bubble.SMILE, 1.6, false)
+		Act.DUCK:
+			v.say(Villager.Bubble.EXCLAIM, 1.2, false)
 		Act.DANCE:
 			v.say(Villager.Bubble.MUSIC, 2.5, false)
 		Act.SCRATCH:
