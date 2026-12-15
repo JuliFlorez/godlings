@@ -383,6 +383,8 @@ const REST_CHANCE := 0.35        # Al terminar un tramo, probabilidad de quedars
 const REST_TIME := Vector2(1.5, 4.0)
 const WALK_ACCEL := 2.5          # Por segundo: de quieto a paso normal en 0.4 s
 const TURN_RATE := 6.0           # Qué tan rápido dobla hacia la nueva dirección
+const WALK_FACE := 0.2           # Caminando (con _walk de esto para arriba) mira para donde va...
+const WALK_FACE_X := 0.1         # ...si va para un costado (yendo casi derecho para arriba o abajo, no cambia)
 const PACE := Vector2(0.85, 1.2) # Cada uno camina a su ritmo (veces speed)
 var _walk := 0.0                 # 0 = quieto, 1 = a paso normal
 var _heading := Vector2.ZERO     # Hacia dónde va de verdad (sigue a dir de a poco)
@@ -699,6 +701,8 @@ func _walk_ai(dt: float) -> void:
 	# del agua o de tu mano) corre sin parar
 	var hurry := on_fire or _flee > 0.0 or _scram > 0.0
 	var stop := (_resting or is_scared()) and not hurry
+	if _walk <= 0.0:
+		_heading = dir   # Parado del todo, arranca derecho para donde va (y para donde ya mira)
 	_walk = move_toward(_walk, 0.0 if stop else 1.0, WALK_ACCEL * dt * (4.0 if hurry else 1.0))
 	# Al doblar va más despacio (y si vuelve para atrás, frena y arranca de nuevo)
 	_heading = _heading.lerp(dir, 1.0 - exp(-TURN_RATE * (2.0 if hurry else 1.0) * dt))
@@ -724,6 +728,10 @@ func _walk_ai(dt: float) -> void:
 	if is_elder():
 		pace *= VillagerAge.ELDER_SPEED   # Hasta escapándose
 	velocity = _heading * pace * smoothstep(0.0, 1.0, _walk) + _separation() + shove_vel
+	# Caminando mira para donde va de verdad: al doblar, el paso (_heading) va siguiendo a dir de a
+	# poco, y si se diera vuelta antes (o se quedara mirando a quien saludó), caminaría de espaldas
+	if rig and _walk > WALK_FACE and absf(_heading.x) > WALK_FACE_X:
+		rig.set_facing_left(_heading.x < 0.0)
 	var prev_pos := global_position
 	move_and_slide()
 
@@ -744,7 +752,7 @@ func _walk_ai(dt: float) -> void:
 			_heading = Vector2.ZERO   # Frena en el borde y sale para el otro lado
 		var to_center := (island_center - global_position).normalized()
 		dir = to_center.rotated(randf_range(-0.35, 0.35)).normalized()
-		_update_sprite_flip()
+		_face_dir()
 		_resting = false
 		wander_timer = randf_range(1.5, 3.5)
 	else:
@@ -757,7 +765,7 @@ func _walk_ai(dt: float) -> void:
 					_pick_dir()
 				else:
 					dir = dir.rotated(randf_range(-VillagerBurn.PANIC_SWERVE, VillagerBurn.PANIC_SWERVE))
-					_update_sprite_flip()
+					_face_dir()
 				wander_timer = randf_range(VillagerBurn.PANIC_TURN.x, VillagerBurn.PANIC_TURN.y)
 		elif wander_timer <= 0.0:
 			var rest := VillagerFlu.FLU_REST_CHANCE if flu == VillagerFlu.Stage.SICK else (VillagerMood.MOOD_SAD_REST if is_sad() else REST_CHANCE)
@@ -1878,6 +1886,13 @@ func _spawn_blood(at: Vector2 = global_position, toward: Vector2 = Vector2.UP, a
 func _pick_dir() -> void:
 	var angle := randf() * TAU
 	dir = Vector2(cos(angle), sin(angle)).normalized()
+	_face_dir()
+
+## Mira para dir. Si viene caminando, no: se da vuelta cuando el paso dobla de verdad (ver _walk_ai).
+## Si no, mientras dobla caminaría de espaldas.
+func _face_dir() -> void:
+	if _walk > WALK_FACE and absf(_heading.x) > WALK_FACE_X:
+		return
 	_update_sprite_flip()
 
 func _update_sprite_flip() -> void:
