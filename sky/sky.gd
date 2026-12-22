@@ -133,6 +133,11 @@ func _ready() -> void:
 	high.paint = _paint_high
 	add_child(high)
 	move_child(high, background.get_index() + 1)
+	# El arcoíris de después del diluvio: detrás de las nubes
+	var rainbow := Rainbow.new()
+	rainbow.sky = self
+	add_child(rainbow)
+	move_child(rainbow, stars.get_index() + 1)
 
 ## Partida guardada de noche: mientras la cámara baja a la isla, el sol se pone (en
 ## sunset segundos) y después sale la luna.

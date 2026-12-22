@@ -217,6 +217,12 @@ func _ready() -> void:
 	var crabs := Crab.Colony.new()
 	crabs.world = self
 	add_child(crabs)
+	var mist := Mist.new()
+	mist.sky = $Sky
+	add_child(mist)
+	var flies := Fireflies.new()
+	flies.world = self
+	add_child(flies)
 	placer = DecorPlacer.new()
 	placer.hud = hud
 	placer.props = props
