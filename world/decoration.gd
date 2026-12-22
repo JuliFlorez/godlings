@@ -73,6 +73,10 @@ const COCONUT_PICK_R := 11.0        # Radio para agarrarlos con el mouse
 const COCONUT_GROW_MIN := 15.0      # Segundos entre coco y coco
 const COCONUT_GROW_MAX := 25.0
 const COCONUT_GROW_SPEED := 1.5     # Un coco nuevo tarda 1/esto segundos en llegar a su tamaño
+## Cada tanto se cae uno solo (más seguido con el diluvio), y con alguien justo abajo, antes
+const DROP_EVERY := Vector2(60.0, 130.0)
+const DROP_ON_HEAD := 0.05          # Chance por segundo, con alguien abajo
+const MAX_LOOSE := 8                # Mitades tiradas como mucho: con estas no se cae ninguno más
 ## Para dónde sale cada hoja de la palmera (grados; la última, la de arriba, es más corta)
 const PALM_LEAVES: Array[float] = [-172.0, -145.0, -118.0, -62.0, -35.0, -8.0, -90.0]
 ## Bayas del arbusto de bayas: crecen de a una, igual que los cocos, y se las comen los aldeanos.
@@ -132,6 +136,7 @@ var _has_fruit: Array[bool] = [true, false, false]
 var _fruit_size: Array[float] = [0.0, 0.0, 0.0]
 var _reserved: Array[bool] = []
 var _grow_t := 0.0
+var _drop_t := randf_range(DROP_EVERY.x, DROP_EVERY.y)
 
 var _light: PointLight2D
 var _sky: Node
@@ -215,6 +220,44 @@ func take_coconut(i: int) -> void:
 	if _grow_t <= 0.0:
 		_grow_t = _grow_time()
 
+## Se cae un coco maduro cuando le toca (o antes, si hay alguien justo abajo).
+func _maybe_drop(dt: float) -> void:
+	_drop_t -= dt * (1.0 + Storm.rain * 2.0)
+	if moving:
+		return
+	for i in COCONUT_SLOTS.size():
+		if not _has_fruit[i] or _fruit_size[i] < 1.0:
+			continue
+		if _drop_t > 0.0 and not (_someone_under(coconut_global(i).x) and randf() < DROP_ON_HEAD * dt):
+			continue
+		if _loose_pieces() + 2 <= MAX_LOOSE:
+			drop_coconut(i)
+		return
+
+func drop_coconut(i: int) -> void:
+	var nut := Coconut.new()
+	get_parent().add_child(nut)
+	nut.set_point(coconut_global(i))
+	nut.drop(global_position.y + LIFT + randf_range(2.0, 8.0) - Coconut.R)
+	take_coconut(i)
+	_drop_t = randf_range(DROP_EVERY.x, DROP_EVERY.y)
+
+## Las mitades que hay tiradas, contando dos por cada coco entero (al caer se parten).
+func _loose_pieces() -> int:
+	var total := 0
+	for n: Coconut in get_tree().get_nodes_in_group("coconut"):
+		total += 2 if n.half == 0 else 1
+	return total
+
+## Si hay un aldeano parado donde caería un coco que está en la columna x.
+func _someone_under(x: float) -> bool:
+	var base := global_position.y + LIFT
+	for v: Villager in get_tree().get_nodes_in_group("villager"):
+		if v.is_idle() and absf(v.global_position.x - x) < Villager.BODY_HALF_W \
+				and absf(v.global_position.y + Villager.BODY_BOTTOM - base) < Coconut.FALL_DEPTH:
+			return true
+	return false
+
 ## Arbusto de bayas: una baya madura que nadie viene a comerse, o -1.
 func free_berry() -> int:
 	if kind != "berries" or ghost or moving or not is_in_group("berry_bush"):
@@ -259,6 +302,8 @@ func _process(dt: float) -> void:
 		queue_redraw()
 	if (kind == "palm" or kind == "berries") and not ghost:
 		_grow_fruit(dt)
+		if kind == "palm":
+			_maybe_drop(dt)
 	if _light:
 		# La lluvia la apaga enseguida; cuando para, se vuelve a prender de a poco
 		_lit = move_toward(_lit, 0.0 if Storm.wet() else 1.0, dt * (2.0 if Storm.wet() else 0.6))

@@ -2,6 +2,8 @@ extends Food
 class_name Coconut
 ## Coco: se arranca de una palmera y se tira como a los aldeanos. Si le cae encima a un
 ## aldeano se parte en dos mitades, y los que tienen hambre van a comérselas (ver Food).
+## Las palmeras también los sueltan solas (ver drop): esos se parten al tocar el piso, y las
+## mitades que nadie se come al rato se hunden en la arena.
 ## Como las decoraciones, el origen del nodo queda LIFT px arriba del coco, así el orden
 ## por Y (quién tapa a quién) es parejo con los aldeanos. "point()" es el centro del coco.
 
@@ -18,6 +20,8 @@ const BOUNCE_SPEED := 280.0       # Más rápido que esto rebota al tocar el pis
 const ROLL_FRICTION := 500.0
 const BITES := 3                  # Mordiscos para terminarse media cáscara
 const HALF_FOOD := 30.0           # El hambre que saca media cáscara
+const ROT_TIME := 90.0             # Lo que duran las mitades de un coco que cayó solo
+const FALL_DEPTH := 30.0           # Uno que cae solo le pega al que está así de cerca de su pie
 
 const C_SHELL := Color(0.42, 0.27, 0.13)
 const C_SHELL_LIGHT := Color(0.58, 0.4, 0.22)
@@ -31,7 +35,9 @@ var state := State.HELD
 var half := 0                     # 0: entero. -1 / 1: mitad izquierda / derecha
 var vel := Vector2.ZERO
 var spin := 0.0
-var floor_y := INF                # Mitades: altura del piso donde van a caer
+var floor_y := INF                # Altura del piso donde va a caer (mitades y los que caen solos)
+var from_palm := false            # Cayó solo de una palmera
+var _age := 0.0                   # Las mitades de esos, cuánto hace que están tiradas
 var hovered := false:
 	set(v):
 		hovered = v
@@ -61,6 +67,7 @@ func can_grab() -> bool:
 	return state == State.GROUND or state == State.FLYING
 
 func grab() -> void:
+	from_palm = false   # En tu mano es como cualquiera
 	release_eater()
 	hovered = false
 	state = State.HELD
@@ -68,6 +75,17 @@ func grab() -> void:
 	z_index = 10
 	_prev_mouse = get_global_mouse_position()
 	_throw_vel = Vector2.ZERO
+
+## Se soltó solo de una palmera: cae hasta floor_at (la altura de su centro contra el piso).
+func drop(floor_at: float) -> void:
+	from_palm = true
+	state = State.FLYING
+	floor_y = floor_at
+	vel = Vector2(randf_range(-15.0, 15.0), 0.0)
+	spin = randf_range(-3.0, 3.0)
+	_launch_y = point().y
+	_left_island = false
+	z_index = 10
 
 ## Lo levantó un tornado (ver Tornado): sale volando con v (y si le cae a alguien, ¡bonk!).
 func fling(v: Vector2) -> void:
@@ -160,6 +178,9 @@ func _fly(dt: float) -> void:
 
 func _land() -> void:
 	floor_y = point().y
+	if from_palm and half == 0:
+		_crack(floor_y)   # De tan alto se parte solo
+		return
 	if vel.y > BOUNCE_SPEED:
 		vel = Vector2(vel.x * 0.5, -vel.y * 0.3)
 		spin *= 0.5
@@ -176,6 +197,11 @@ func _splash(p: Vector2) -> void:
 
 # ---- En el piso ----
 func _rest(dt: float) -> void:
+	if from_palm and half != 0 and is_free():
+		_age += dt
+		if _age >= ROT_TIME:
+			state = State.SINKING
+			return
 	vel.x = move_toward(vel.x, 0.0, ROLL_FRICTION * dt)
 	if vel.x != 0.0:
 		set_point(point() + Vector2(vel.x * dt, 0.0))
@@ -218,7 +244,10 @@ func finish_eating(v: Villager) -> void:
 
 # ---- Aldeanos ----
 func _bonkable(v: Villager) -> bool:
-	return v != null and v.is_idle()
+	if v == null or not v.is_idle():
+		return false
+	# El que cae solo no le pega al que está mucho más atrás o más adelante que la palmera
+	return not from_palm or half != 0 or absf(v.global_position.y + Villager.BODY_BOTTOM - R - floor_y) < FALL_DEPTH
 
 func _villager_hit(p: Vector2) -> Villager:
 	for node in get_tree().get_nodes_in_group("villager"):
@@ -241,14 +270,18 @@ func _villager_below(p: Vector2) -> bool:
 ## ¡Bonk! El coco se parte y las dos mitades saltan para los costados.
 func _split(v: Villager) -> void:
 	v.bonk(point())
-	var feet := v.global_position.y + Villager.BODY_BOTTOM - R
+	_crack(v.global_position.y + Villager.BODY_BOTTOM - R)
+
+## Se abre en dos: las mitades saltan para los costados y caen a la altura floor_at.
+func _crack(floor_at: float) -> void:
 	for side in [-1, 1]:
 		var h := Coconut.new()
 		h.half = side
+		h.from_palm = from_palm
 		h.state = State.FLYING
 		h.vel = Vector2(side * randf_range(70.0, 130.0) + vel.x * 0.15, -randf_range(200.0, 280.0))
 		h.spin = side * randf_range(8.0, 14.0)
-		h.floor_y = feet + randf_range(-3.0, 6.0)
+		h.floor_y = floor_at + randf_range(-3.0, 6.0)
 		h.z_index = 10
 		get_parent().add_child(h)
 		h.set_point(point())
