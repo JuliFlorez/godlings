@@ -13,9 +13,11 @@ class_name VillagerIdle
 ## Pescando (ver VillagerFish) también es un rato libre: el que lo empieza y lo termina es VillagerFish.
 ## Y llorando en la tumba de alguien que quería (ver VillagerGrief): al quedarse quieto, capaz que
 ## va (ver start), y se arrodilla al lado de la tumba.
+## Y los juegos de los chicos (la mancha, el castillo de arena, chapotear; ver VillagerPlay).
 ## Es una parte del aldeano (Villager la crea en _init): v es él. No se guarda.
 
-enum Act { NONE, SIT, SULK, STRETCH, YAWN, SCRATCH, GAZE, WAVE, DANCE, CHEER, DUCK, FISH, MOURN }
+enum Act { NONE, SIT, SULK, STRETCH, YAWN, SCRATCH, GAZE, WAVE, DANCE, CHEER, DUCK, FISH, MOURN,
+		TAG_IT, TAG_RUN, BUILD, SPLASH }
 
 ## Lo que dura cada uno (los que se repiten, entre x e y segundos), sin contar lo que tarda en
 ## terminar (OUTRO: levantarse, bajar los brazos).
@@ -26,8 +28,12 @@ const TIME := {
 	Act.CHEER: Vector2(2.7, 2.7), Act.DUCK: Vector2(2.6, 2.6),
 	Act.FISH: Vector2(3.0, 3.0),   # (Pescando dura lo que diga VillagerFish: ver fish)
 	Act.MOURN: Vector2(6.0, 9.0),
+	# (Los de los juegos duran lo que diga VillagerPlay: ver play)
+	Act.TAG_IT: Vector2(3.0, 3.0), Act.TAG_RUN: Vector2(3.0, 3.0), Act.BUILD: Vector2(5.0, 5.0),
+	Act.SPLASH: Vector2(4.0, 4.0),
 }
-const OUTRO := { Act.SIT: 0.6, Act.SULK: 0.7, Act.GAZE: 0.45, Act.DANCE: 0.4, Act.MOURN: 1.3 }
+const OUTRO := { Act.SIT: 0.6, Act.SULK: 0.7, Act.GAZE: 0.45, Act.DANCE: 0.4, Act.MOURN: 1.3,
+		Act.BUILD: 0.5, Act.SPLASH: 0.3 }
 const NOTHING := 1.5          # Peso de quedarse parado nomás (los demás, ver _weights)
 const WAVE_RADIUS := 150.0    # Saluda a un amigo que pasa así de cerca...
 const WAVE_MIN := 45.0        # ...(si está encima, no: ya están juntos)
@@ -79,6 +85,8 @@ func start() -> void:
 		return
 	if v._grief.try_go():
 		return   # Va a llorar a una tumba
+	if v._play.try_start():
+		return   # Se pone a jugar (los chicos)
 	var weights := _weights()
 	var total := NOTHING
 	for k: Act in weights:
@@ -114,6 +122,22 @@ func fish() -> void:
 	stop()
 	_begin(Act.FISH)
 	length = INF   # (Hasta que saque un pez: lo termina VillagerFish)
+
+## Un juego de chicos (ver VillagerPlay), que dura how_long (INF: hasta que lo corten).
+func play(a: Act, how_long: float) -> void:
+	stop()
+	_begin(a)
+	length = how_long
+
+## Imita a o (un chico a su mamá o su papá, ver VillagerPlay), mirando para el mismo lado.
+func copy(o: VillagerIdle) -> void:
+	if o.act == Act.DANCE:
+		join_dance(o)
+	elif _free():
+		_begin(o.act)
+		if o.act in [Act.SIT, Act.SULK, Act.GAZE]:
+			length = maxf(o.length - o.t, 2.0)   # Se levantan más o menos juntos
+	v.rig.set_facing_left(o.v.rig.facing() < 0.0)
 
 ## Llegó a la tumba (ver VillagerGrief): se arrodilla a llorar.
 func mourn() -> void:

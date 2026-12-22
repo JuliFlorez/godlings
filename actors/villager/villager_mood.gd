@@ -51,6 +51,7 @@ const MOOD_MIRACLE := 10.0         # Lo curaste o lo rescataste
 const MOOD_MANNA := 6.0            # Comió comida del cielo
 const MOOD_FISH := 5.0             # Pescó un pez
 const MOOD_MOURNED := 6.0          # Fue a llorar a la tumba de alguien que quería (le hace bien)
+const MOOD_PLAYED := 5.0           # De chico, estuvo jugando (ver VillagerPlay)
 const MOOD_PRAYER_GRANTED := 12.0  # Le cumpliste lo que te pidió (ver VillagerPrayer)...
 const MOOD_PRAYER_IGNORED := -10.0 # ...o se cansó de esperar
 const MOOD_THROWN := -6.0

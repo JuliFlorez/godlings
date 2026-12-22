@@ -100,6 +100,11 @@ func _setup() -> void:
 			d.global_position = _world._island_point()
 	Game.fill_devotion()
 	_world.debug_spawn_villagers(12)
+	var vs := _villagers()
+	for i in range(vs.size() - 4, vs.size()):   # Algunos chicos, con sus padres, para que jueguen
+		vs[i].set_age(0.8)
+		vs[i].parents.assign([vs[0].id_number, vs[1].id_number])
+		vs[i]._play._cool = 0.0
 	print("Prueba de humo: %d aldeanos, todo desbloqueado, chozas y un altar" % _villagers().size())
 
 ## Aprieta las teclas como el jugador (ver Controls): seleccionar, editar la isla, el historial y

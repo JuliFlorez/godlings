@@ -1,7 +1,8 @@
 extends RefCounted
 class_name RigIdle
-## Cómo se ven en el esqueleto (ver VillagerRig) los ratos libres del aldeano (también pescar y llorar
-## en una tumba) y sus reacciones (festejar, tirarse al piso; ver VillagerIdle).
+## Cómo se ven en el esqueleto (ver VillagerRig) los ratos libres del aldeano (también pescar, llorar
+## en una tumba y los juegos de los chicos) y sus reacciones (festejar, tirarse al piso; ver
+## VillagerIdle).
 ## Cada uno es una pose que se arma con claves en el tiempo (ver _k): con anticipación (antes de
 ## estirarse se encoge, antes de sentarse se agacha), pasándose un poco y volviendo, y temblando
 ## donde hace fuerza. Se mezcla con la de caminar (w) y los resortes de las articulaciones hacen el
@@ -68,6 +69,14 @@ const SOB_RATE := 0.9         # Sollozos por segundo...
 const SOB_HEAVE := 5.0        # ...y lo que suben los hombros en cada uno (px de la imagen)
 const FLOWER_ARM := 0.55      # El brazo estirado hacia la tumba, dejando la flor
 const FLOWER_REACH := 1.15
+# Los juegos de los chicos (ver VillagerPlay). Corriendo, las piernas son las de caminar
+const RUN_ARMS := -0.48       # Escapándose: los brazos arriba (por delante de la cabeza, si no los tapa)...
+const RUN_FLAIL := 0.4        # ...sacudiéndolos
+const RUN_RATE := 13.0        # rad/s
+const CHASE_REACH := 0.05     # El que la tiene: el brazo de adelante estirado para tocar
+const BUILD_DROP := 78.0      # Agachado haciendo el castillo...
+const BUILD_PAT := 3.2        # ...dando palmaditas, tantas por segundo
+const SPLASH_HOP := 38.0      # Chapoteando: saltos (uno cada VillagerPlay.SPLASH_EVERY)
 
 var r: VillagerRig
 var w := 0.0                  # 0 = la pose de caminar, 1 = la del rato libre
@@ -243,6 +252,14 @@ func _pose(i: VillagerIdle) -> void:
 			_duck(i.t)
 		VillagerIdle.Act.MOURN:
 			_mourn(i)
+		VillagerIdle.Act.TAG_IT:
+			_chase(i.t)
+		VillagerIdle.Act.TAG_RUN:
+			_run_away(i)
+		VillagerIdle.Act.BUILD:
+			_build(i)
+		VillagerIdle.Act.SPLASH:
+			_splash(i)
 
 ## Se sienta en la arena: se agacha un poco, se deja caer (rebota apenas) y se queda sentado
 ## con las piernas abiertas, cambiando cada tanto de las manos en el regazo a los brazos sueltos,
@@ -543,6 +560,84 @@ func _fish(i: VillagerIdle) -> void:
 	_head_drop = 8.0
 	_head_tilt = 0.07 * sin(i.t * 1.3 + i.vary) * (1.0 - still)
 	_mouth = _k(ct, [Vector2(s - 0.05, 0.0), Vector2(s + 0.05, 0.4), Vector2(s + 0.3, 0.0)])
+
+## Juega a la mancha y la tiene: corre inclinado para adelante, con el brazo de adelante estirado
+## para tocar y el otro bombeando.
+func _chase(t: float) -> void:
+	_arm_k = ARM_K
+	_arm_r = CHASE_REACH + sin(t * RUN_RATE) * 0.12
+	_arm_l = 1.3 + sin(t * RUN_RATE) * 0.45
+	_len_r = 1.3
+	_len_l = 0.9
+	_lean = 0.16
+	_mouth = 0.2 + 0.12 * absf(sin(t * RUN_RATE * 0.5))
+	_smile = 0.9
+	_head_tilt = 0.05 * sin(t * RUN_RATE * 0.5)
+
+## Juega a la mancha y se escapa: los brazos arriba sacudiéndose, riéndose, y cada tanto da un
+## saltito y ladea la cabeza.
+func _run_away(i: VillagerIdle) -> void:
+	var t := i.t
+	var s := sin(t * RUN_RATE + i.vary)
+	_arm_k = ARM_K
+	_arm_l = RUN_ARMS + RUN_FLAIL * s
+	_arm_r = RUN_ARMS - RUN_FLAIL * s
+	_len_l = 1.2
+	_len_r = 1.2
+	_want_both = i.t > 0.1   # (Con los brazos todavía abajo: no se nota el cambio)
+	_lean = 0.08
+	_rise = pow(maxf(0.0, sin(t * 2.3 + i.vary)), 8.0) * 14.0
+	_head_tilt = -0.1 * sin(t * 2.3 + i.vary)
+	_smile = 1.0   # La boca cerrada: abierta en "o" parece asustado
+
+## Hace un castillo de arena (ver VillagerPlay): agachado al lado, da palmaditas con una mano y la
+## otra, concentrado, y cada tanto levanta la cabeza a mirarlo, contento.
+func _build(i: VillagerIdle) -> void:
+	_arm_k = ARM_K
+	var t := i.t
+	if i.ending:
+		var e := i.end_t
+		_rise = _k(e, [Vector2(0.0, -BUILD_DROP), Vector2(0.3, 5.0), Vector2(0.5, 0.0)])
+		_squat = _k(e, [Vector2(0.0, 1.0), Vector2(0.3, 0.0)])
+		_arm_r = _k(e, [Vector2(0.0, 0.8), Vector2(0.4, ARM_REST)])
+		_arm_l = _k(e, [Vector2(0.0, 1.1), Vector2(0.4, ARM_REST)])
+		_smile = 1.0
+		return
+	_rise = _k(t, [Vector2(0.0, 0.0), Vector2(0.15, 5.0), Vector2(0.45, -BUILD_DROP - 6.0), Vector2(0.6, -BUILD_DROP)])
+	_squat = _k(t, [Vector2(0.15, 0.0), Vector2(0.45, 1.0)])
+	var on := smoothstep(0.5, 0.8, t)
+	# Cada tanto para y lo mira
+	var look := smoothstep(0.75, 0.95, sin(t * 1.1 + i.vary)) * on
+	var pat := sin(t * TAU * BUILD_PAT * 0.5) * (1.0 - look) * on
+	_arm_r = lerpf(ARM_REST, 0.55 + 0.35 * pat, on)
+	_arm_l = lerpf(ARM_REST, 1.05 - 0.25 * pat, on)
+	_len_r = 1.0 + 0.15 * on
+	_lean = 0.1 * on - 0.04 * look
+	_rise += 3.0 * absf(pat)
+	_head_drop = 12.0 * on - 14.0 * look
+	_head_tilt = 0.08 * sin(t * 0.9 + i.vary)
+	_mouth = 0.3 * look
+	_smile = 0.3 + 0.7 * look
+
+## Chapotea en la orilla: salta en el lugar (cae con cada salpicada, ver VillagerPlay) aleteando
+## los brazos y riéndose.
+func _splash(i: VillagerIdle) -> void:
+	_arm_k = ARM_K
+	var t := i.t
+	var on := smoothstep(0.0, 0.25, t)
+	if i.ending:
+		on *= 1.0 - smoothstep(0.0, VillagerIdle.OUTRO[VillagerIdle.Act.SPLASH], i.end_t)
+	var hop := absf(sin(t / VillagerPlay.SPLASH_EVERY * PI))
+	_rise = (SPLASH_HOP * hop - 6.0 * pow(1.0 - hop, 6.0)) * on
+	_lift_l = hop * 0.8 * on
+	_lift_r = hop * 0.65 * on
+	var flap := lerpf(0.9, -0.35, hop)
+	_arm_l = lerpf(ARM_REST, flap, on)
+	_arm_r = lerpf(ARM_REST, flap, on)
+	_lean = 0.05 * on
+	_head_drop = -6.0 * hop * on
+	_mouth = 0.45 * hop * on
+	_smile = 1.0
 
 ## La lanza (ver Spear): en la mano de adelante mientras va a pescar y pesca, y aparece y
 ## desaparece de a poco. Va después de la simulación (ver VillagerRig._process), con la mano ya en

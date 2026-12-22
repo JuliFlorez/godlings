@@ -333,6 +333,8 @@ var activity: VillagerIdle:
 var _fish: VillagerFish
 # --- El duelo (ver VillagerGrief): va a llorar a la tumba de los que quería ---
 var _grief: VillagerGrief
+# --- Juegos (ver VillagerPlay): de chico juega a la mancha, en la orilla y sigue a sus padres ---
+var _play: VillagerPlay
 
 # --- Cómo es: cada uno tiene la piel un poco más clara u oscura (y más amarilla o rojiza), el
 # pelo de otro color y es un poco más alto o más bajo (ver set_looks y waterline.gdshader). Los
@@ -410,6 +412,7 @@ func _init() -> void:
 	_idle = VillagerIdle.new(self)
 	_fish = VillagerFish.new(self)
 	_grief = VillagerGrief.new(self)
+	_play = VillagerPlay.new(self)
 	_burn = VillagerBurn.new(self)
 	_freeze = VillagerFreeze.new(self)
 	_flu = VillagerFlu.new(self)
@@ -707,6 +710,8 @@ func _walk_ai(dt: float) -> void:
 			return   # Va a pescar (ver VillagerFish)
 		if _grief.walk(dt):
 			return   # Va a llorar a una tumba (ver VillagerGrief)
+		if _play.walk(dt):
+			return   # Jugando (ver VillagerPlay)
 		if going_home and _home.walk_home(dt):
 			return
 		if _sleep.seek_sleep():
@@ -2026,6 +2031,7 @@ func _process(dt: float) -> void:
 	_idle.update(dt)
 	_fish.update(dt)
 	_grief.update(dt)
+	_play.update(dt)
 	_update_wards(dt)
 	_update_waterline()
 	_scared = maxf(0.0, _scared - dt)

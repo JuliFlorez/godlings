@@ -162,10 +162,14 @@ func _land_fish() -> void:
 ## Salpica donde entró la lanza.
 func _splash() -> void:
 	var at: Vector2 = v.rig.spear_tip() if v.rig else v.global_position
+	splash_at(v, at, 14, SPLASH_DB, randf_range(0.9, 1.15))
+
+## Gotas y ruido de agua en at (también los chicos chapoteando, ver VillagerPlay).
+static func splash_at(who: Villager, at: Vector2, amount: int, db: float, pitch: float) -> void:
 	var p := CPUParticles2D.new()
 	p.one_shot = true
 	p.explosiveness = 0.85
-	p.amount = 14
+	p.amount = amount
 	p.lifetime = 0.55
 	p.direction = Vector2.UP
 	p.spread = 35.0
@@ -176,15 +180,15 @@ func _splash() -> void:
 	p.scale_amount_max = 2.6
 	p.color = Color(0.88, 0.96, 1.0, 0.9)
 	p.z_index = 5
-	v.get_parent().add_child(p)
+	who.get_parent().add_child(p)
 	p.global_position = at
 	p.emitting = true
 	p.finished.connect(p.queue_free)
 	var s := AudioStreamPlayer.new()
 	s.stream = VillagerSounds.splash()
-	s.volume_db = SPLASH_DB
-	s.pitch_scale = randf_range(0.9, 1.15)
-	v.add_child(s)
+	s.volume_db = db
+	s.pitch_scale = pitch
+	who.add_child(s)
 	s.play()
 	s.finished.connect(s.queue_free)
 
