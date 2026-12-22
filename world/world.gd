@@ -183,6 +183,10 @@ func _ready() -> void:
 	move_child(ground, after)
 	add_child(props)
 	move_child(props, after + 1)
+	# Los peces, delfines y la ballena: encima del mar, debajo del dibujo de la isla
+	var life := SeaLife.new()
+	add_child(life)
+	move_child(life, isle.get_index() + 1)
 
 	for p in isle.polygon:
 		_base_poly_global.append(isle.to_global(p))
