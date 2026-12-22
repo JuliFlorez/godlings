@@ -156,6 +156,7 @@ func _process(dt: float) -> void:
 		_funnel.dust.emitting = _state == State.DOWN and _k >= 1.0
 		_funnel.dust.color_ramp = _funnel.spray_ramp if _wet else _funnel.dust_ramp
 		_wind.volume_db = linear_to_db(maxf(_k, 0.001)) - 6.0
+	Wind.set_tornado(_base, _k)   # Las plantas se van hacia él (y al disolverse, vuelven)
 	_update_riders(dt)
 
 # ---- El tornado ----

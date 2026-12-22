@@ -4,7 +4,8 @@ class_name Decoration
 ## sacrificios), dibujada por código; se crean con make (la choza es una Hut, con lo suyo: los que
 ## viven ahí, los nacimientos, el cartel y romperse). En el altar se sacrifican aldeanos (ver
 ## Altar). De noche las antorchas iluminan la isla alrededor (PointLight2D); la lluvia del diluvio
-## las apaga hasta que para (ver Storm). A las palmeras les crecen cocos y
+## las apaga hasta que para (ver Storm). Las palmeras y los arbustos se mecen con el viento (ver
+## Wind). A las palmeras les crecen cocos y
 ## a los arbustos de bayas, bayas: los aldeanos con hambre las vienen a comer solos (ver
 ## BerryPick y VillagerHunger.seek_food).
 ## El origen del nodo queda LIFT px arriba de la base, igual que el centro de un aldeano,
@@ -72,6 +73,8 @@ const COCONUT_PICK_R := 11.0        # Radio para agarrarlos con el mouse
 const COCONUT_GROW_MIN := 15.0      # Segundos entre coco y coco
 const COCONUT_GROW_MAX := 25.0
 const COCONUT_GROW_SPEED := 1.5     # Un coco nuevo tarda 1/esto segundos en llegar a su tamaño
+## Para dónde sale cada hoja de la palmera (grados; la última, la de arriba, es más corta)
+const PALM_LEAVES: Array[float] = [-172.0, -145.0, -118.0, -62.0, -35.0, -8.0, -90.0]
 ## Bayas del arbusto de bayas: crecen de a una, igual que los cocos, y se las comen los aldeanos.
 const BERRY_SLOTS: Array[Vector2] = [Vector2(-14, -10), Vector2(-6, -19), Vector2(5, -21), Vector2(14, -12), Vector2(1, -8)]
 const BERRY_START := 3              # Las que ya tiene al plantarlo
@@ -79,6 +82,14 @@ const BERRY_GROW_MIN := 18.0
 const BERRY_GROW_MAX := 30.0
 const BERRY_GROW_SPEED := 1.0
 const BERRY_FOOD := 20.0            # El hambre que saca cada una
+## El viento (ver _sway): el resorte, lo que tiemblan las hojas cuando sopla fuerte y, por cada
+## punto de viento, cuánto se corre y baja la copa de la palmera y cuánto se inclina el arbusto.
+const WIND_SPRING := 30.0
+const WIND_DAMP := 4.0
+const FLUTTER_SPEED := 7.0
+const PALM_BEND := 14.0
+const PALM_DIP := 2.5
+const BUSH_SHEAR := 0.16
 ## Para paint: todos los cocos (o bayas) grandes, como en la tienda y en la vista previa. Tiene
 ## que ser con tipo: un [] suelto no entra donde se espera un Array[float].
 const ALL_FRUIT: Array[float] = []
@@ -125,6 +136,11 @@ var _grow_t := 0.0
 var _light: PointLight2D
 var _sky: Node
 var _lit := 1.0             # Antorcha: 1 prendida, 0 apagada por la lluvia del diluvio (ver Storm)
+## Cómo se mecen las palmeras y los arbustos: cuánto están doblados (ver Wind.push; positivo, a la
+## derecha), que sigue al viento como un resorte, y cuánto se adelantó el temblor de las hojas.
+var _bend := 0.0
+var _bend_speed := 0.0
+var _flutter := 0.0
 
 func _ready() -> void:
 	if not ghost:
@@ -181,7 +197,7 @@ func hit_test(global_point: Vector2) -> bool:
 
 ## Centro de un coco de la copa, en coordenadas globales.
 func coconut_global(i: int) -> Vector2:
-	return global_position + Vector2(0, LIFT) + palm_top(variant) + COCONUT_SLOTS[i]
+	return global_position + Vector2(0, LIFT) + bent_top(variant, _bend) + COCONUT_SLOTS[i]
 
 ## Índice del coco maduro bajo el punto (el de más adelante), o -1.
 func coconut_at(global_point: Vector2) -> int:
@@ -236,7 +252,9 @@ func _grow_time() -> float:
 	return randf_range(COCONUT_GROW_MIN, COCONUT_GROW_MAX)
 
 func _process(dt: float) -> void:
-	# La palmera se mece, la antorcha titila y a las bayas se las van comiendo
+	# La palmera y el arbusto se mecen, la antorcha titila y a las bayas se las van comiendo
+	if kind == "palm" or kind == "berries":
+		_sway(dt)
 	if kind == "palm" or kind == "torch" or kind == "berries" or kind == "altar":
 		queue_redraw()
 	if (kind == "palm" or kind == "berries") and not ghost:
@@ -251,6 +269,14 @@ func _process(dt: float) -> void:
 		var flick := 1.0 + sin(t * 17.0) * 0.06 + sin(t * 29.0) * 0.04
 		_light.energy = TORCH_LIGHT_ENERGY * dark * flick * _lit
 		_light.enabled = dark > 0.01 and _lit > 0.01
+
+## Sigue al viento como un resorte (así, cuando pasa la ráfaga o el tornado, vuelve rebotando).
+func _sway(dt: float) -> void:
+	var step := minf(dt, 0.05)   # Con un tirón largo el resorte se desboca
+	var push := Wind.push(global_position + Vector2(0, LIFT), World.anim_time + variant)
+	_bend_speed += ((push - _bend) * WIND_SPRING - _bend_speed * WIND_DAMP) * step
+	_bend += _bend_speed * step
+	_flutter += step * FLUTTER_SPEED * maxf(0.0, absf(_bend) - Wind.BREEZE)
 
 ## Halo radial compartido por todas las antorchas: blanco al centro, se apaga hacia afuera.
 static func _torch_light_texture() -> GradientTexture2D:
@@ -287,7 +313,7 @@ func _grow_fruit(dt: float) -> void:
 
 func _draw() -> void:
 	paint(self, kind, variant, World.anim_time, ALL_FRUIT if ghost else _fruit_size,
-			_light_amount(), _sign_text(), Vector2(0, LIFT))
+			_light_amount(), _sign_text(), Vector2(0, LIFT), 1.0, Vector2(_bend, _flutter))
 	if kind == "altar":
 		# La sangre de los sacrificios: una mancha más con cada uno, chorreando por adelante
 		draw_set_transform(Vector2(0, LIFT), 0.0, Vector2.ONE * ALTAR_SCALE)
@@ -298,7 +324,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, LIFT))
 	_draw_over()
 	if hover_coconut >= 0:
-		var c := palm_top(variant) + COCONUT_SLOTS[hover_coconut]
+		var c := bent_top(variant, _bend) + COCONUT_SLOTS[hover_coconut]
 		draw_arc(c, COCONUT_R + 2.5, 0.0, TAU, 20, Color(1.0, 0.95, 0.6, 0.9), 1.5, true)
 
 ## Cuánto se ilumina al dibujarse: la antorcha y los braseros del altar (la choza, su puerta: ver
@@ -327,13 +353,18 @@ static func price_of(k: String) -> int:
 static func palm_top(v: float) -> Vector2:
 	return Vector2(lerpf(-16.0, 16.0, v), -lerpf(92.0, 116.0, fposmod(v * 7.3, 1.0)))
 
+## La copa de una palmera doblada por el viento (bend: ver Wind.push).
+static func bent_top(v: float, bend: float) -> Vector2:
+	return palm_top(v) + Vector2(bend * PALM_BEND, absf(bend) * PALM_DIP)
+
 ## Dibuja la decoración con la base en at, size veces más grande (hacia arriba es -y). Cambia
 ## la transformación del lienzo (ver draw_set_transform): no hace falta poner otra antes.
 ## "fruit" es el tamaño (0..1) de cada coco de la palmera o baya del arbusto (vacío: todos
 ## grandes, como en la tienda); "lit", cuánto está prendida la antorcha (o iluminada la puerta
-## de la choza); "label", lo que dice el cartel de la choza (vacío: el cartel en blanco).
+## de la choza); "label", lo que dice el cartel de la choza (vacío: el cartel en blanco); "wind",
+## para la palmera y el arbusto, cuánto los dobla el viento y el temblor de las hojas.
 static func paint(ci: CanvasItem, k: String, v: float, t: float, fruit: Array[float] = ALL_FRUIT, lit := 1.0, label := "",
-		at := Vector2.ZERO, size := 1.0) -> void:
+		at := Vector2.ZERO, size := 1.0, wind := Vector2.ZERO) -> void:
 	ci.draw_set_transform(at, 0.0, Vector2.ONE * size)
 	var shadow: float = {"palm": 20.0, "hut": 44.0 * HUT_SCALE, "altar": 48.0 * ALTAR_SCALE}.get(k, 14.0)
 	ci.draw_colored_polygon(_ellipse(Vector2(0, 2), shadow, 5), Color(0, 0, 0, 0.18))
@@ -342,16 +373,21 @@ static func paint(ci: CanvasItem, k: String, v: float, t: float, fruit: Array[fl
 	elif k == "altar":
 		ci.draw_set_transform(at, 0.0, Vector2.ONE * size * ALTAR_SCALE)
 	match k:
-		"palm": _paint_palm(ci, v, t, fruit)
-		"berries": _paint_berry_bush(ci, v, fruit)
+		"palm": _paint_palm(ci, v, t, fruit, wind)
+		"berries":
+			# Todo el arbusto se inclina desde la base (la sombra, ya dibujada, queda quieta)
+			var shear := (wind.x + sin(t * 2.6 + wind.y + v * 9.0) * 0.18 * absf(wind.x)) * BUSH_SHEAR
+			ci.draw_set_transform_matrix(Transform2D(Vector2(size, 0), Vector2(-shear, 1) * size, at))
+			_paint_berry_bush(ci, v, fruit)
 		"flowers": _paint_flowers(ci, v)
 		"rock": _paint_rock(ci, v)
 		"torch": _paint_torch(ci, t, lit)
 		"hut": _paint_hut(ci, v, t, lit, label)
 		"altar": _paint_altar(ci, t, lit)
 
-static func _paint_palm(ci: CanvasItem, v: float, t: float, nuts: Array[float]) -> void:
-	var top := palm_top(v)
+static func _paint_palm(ci: CanvasItem, v: float, t: float, nuts: Array[float], wind: Vector2) -> void:
+	var bend := wind.x
+	var top := bent_top(v, bend)
 	var lean := top.x
 	var h := -top.y
 	# Tronco en segmentos, más finito arriba
@@ -365,32 +401,48 @@ static func _paint_palm(ci: CanvasItem, v: float, t: float, nuts: Array[float]) 
 		var wb := lerpf(7.0, 4.0, b)
 		var col := Color(0.55, 0.36, 0.2) if i % 2 == 0 else Color(0.48, 0.3, 0.16)
 		ci.draw_colored_polygon(PackedVector2Array([pa + Vector2(-wa, 0), pb + Vector2(-wb, 0), pb + Vector2(wb, 0), pa + Vector2(wa, 0)]), col)
-	# Hojas: curvas que caen, meciéndose con el viento
-	var angles := [-172.0, -145.0, -118.0, -62.0, -35.0, -8.0, -90.0]
-	for i in angles.size():
-		var dir := Vector2.from_angle(deg_to_rad(angles[i]) + sin(t * 1.4 + i * 0.9 + v * 6.0) * 0.05)
-		var length := 44.0 if i < 6 else 30.0
-		var normal := dir.orthogonal()
-		var upper := PackedVector2Array()
-		var lower := PackedVector2Array()
-		for s_i in 9:
-			var s := s_i / 8.0
-			var q := top + dir * length * s + Vector2(0, 26.0 * s * s)
-			var w := 7.0 * sin(PI * s)
-			upper.append(q + normal * w)
-			lower.append(q - normal * w)
-		lower.reverse()
-		var leaf := upper + lower
-		ci.draw_colored_polygon(leaf, Color(0.2, 0.6, 0.25) if i % 2 == 0 else Color(0.15, 0.5, 0.2))
-		var rib := PackedVector2Array()
-		for s_i in 9:
-			var s := s_i / 8.0
-			rib.append(top + dir * length * s + Vector2(0, 26.0 * s * s))
-		ci.draw_polyline(rib, Color(0.1, 0.36, 0.14), 1.2, true)
+	# Hojas: curvas que caen, temblando, y con las puntas para donde sopla
+	for i in PALM_LEAVES.size():
+		var shake := sin(t * 1.4 + wind.y + i * 0.9 + v * 6.0) * (0.04 + 0.06 * absf(bend))
+		var leaf := palm_leaf(i, bend, shake)
+		ci.draw_colored_polygon(Transform2D(0.0, top) * leaf[0], Color(0.2, 0.6, 0.25) if i % 2 == 0 else Color(0.15, 0.5, 0.2))
+		ci.draw_polyline(Transform2D(0.0, top) * leaf[1], Color(0.1, 0.36, 0.14), 1.2, true)
 	for i in COCONUT_SLOTS.size():
 		var size := 1.0 if nuts.is_empty() else nuts[i]
 		if size > 0.0:
 			Coconut.paint_whole(ci, top + COCONUT_SLOTS[i], COCONUT_R * size)
+
+## La hoja i de la copa, con el viento que sopla (bend) y lo que tiembla ahora (shake, rad):
+## devuelve [el contorno, la nervadura], con el origen en la copa.
+static func palm_leaf(i: int, bend: float, shake: float) -> Array[PackedVector2Array]:
+	var angle := deg_to_rad(PALM_LEAVES[i])
+	var length := 44.0
+	var droop := Vector2(0, 26.0)
+	var turn := 0.0
+	if i == PALM_LEAVES.size() - 1:
+		# La de arriba, más corta, se gira entera: torcida de a partes se cruzaría sobre sí misma
+		# (y un polígono así no se puede dibujar)
+		length = 30.0
+		turn = bend * 0.35 + shake
+	else:
+		var sweep := clampf(absf(bend) * 0.22, 0.0, 0.4)
+		angle = lerp_angle(angle, 0.0 if bend >= 0.0 else PI, sweep) + shake
+		droop = Vector2(bend * 9.0, 26.0 - absf(bend) * 6.0)
+	var dir := Vector2.from_angle(angle)
+	var normal := dir.orthogonal()
+	var upper := PackedVector2Array()
+	var lower := PackedVector2Array()
+	var rib := PackedVector2Array()
+	for s_i in 9:
+		var s := s_i / 8.0
+		var q := dir * length * s + droop * s * s
+		var w := 7.0 * sin(PI * s)
+		upper.append(q + normal * w)
+		lower.append(q - normal * w)
+		rib.append(q)
+	lower.reverse()
+	var turned := Transform2D(turn, Vector2.ZERO)
+	return [turned * (upper + lower), turned * rib]
 
 ## El arbusto con sus bayas rojas.
 static func _paint_berry_bush(ci: CanvasItem, v: float, fruit: Array[float]) -> void:

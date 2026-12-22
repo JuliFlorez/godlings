@@ -79,6 +79,7 @@ static func reset() -> void:
 	Tribe.clear()
 	Genealogy.clear()
 	Storm.clear()
+	Wind.clear()
 	events.changed.emit()
 
 # ---- Devoción ----
