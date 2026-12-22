@@ -6,6 +6,7 @@ class_name VillagerPlay
 ##   toca a uno, se la pasa. Los que juegan juntos seguido se hacen amigos.
 ## - En la orilla: hace un castillo de arena (ver SandCastle; otro chico se puede sumar del otro
 ##   lado) o chapotea en una punta de la isla.
+## - Perseguir un cangrejo de la orilla (ver Crab) hasta que se entierra.
 ## - Seguir a su mamá o a su papá: va atrás, imita lo que hace (se sienta, se estira, baila...) y,
 ##   si viven juntos, se mete en la choza cuando se mete.
 ## De noche, con el diluvio, con hambre o con sueño no juegan, y si algo los interrumpe (los
@@ -13,7 +14,7 @@ class_name VillagerPlay
 ## castillo y chapotear son ratos libres (VillagerIdle.Act), así los corta lo mismo que a los demás.
 ## Es una parte del aldeano (Villager la crea en _init): v es él. No se guarda.
 
-enum State { NONE, TAG, GOING, SHORE, FOLLOW }
+enum State { NONE, TAG, GOING, SHORE, FOLLOW, CRAB }
 
 ## Una ronda de la mancha, compartida por todos los que juegan.
 class Round:
@@ -47,6 +48,11 @@ const SPLASH_DB := -18.0
 const SIDE_GAP := 22.0                # Se agacha así de al costado del castillo
 const MAX_CASTLES := 3
 const GO_SPEED := 1.25
+# Los cangrejos
+const CRAB_RADIUS := 300.0             # Ve los cangrejos que andan así de cerca
+const CRAB_TIME := Vector2(7.0, 11.0)  # Lo que lo persigue como mucho
+const CRAB_SPEED := 1.6
+const CRAB_REACH := 20.0              # Así de cerca ya no puede escapar: se entierra
 # Seguir a los padres
 const FOLLOW_RADIUS := 420.0
 const FOLLOW_TIME := Vector2(18.0, 35.0)
@@ -58,6 +64,7 @@ const COPY: Array[int] = [VillagerIdle.Act.SIT, VillagerIdle.Act.SULK, VillagerI
 var state := State.NONE
 var tag_round: Round                     # La mancha que está jugando
 var castle: SandCastle
+var crab: Crab                        # El cangrejo que persigue
 var _parent: Villager                 # A quién sigue
 var _cool := 0.0
 var _t := 0.0                         # Desde que empezó el juego
@@ -92,6 +99,9 @@ func try_start() -> bool:
 	if _fun():
 		options["castle"] = 2.0
 		options["splash"] = 1.5
+	var prey := _find_crab() if _fun() else null
+	if prey:
+		options["crab"] = 2.5
 	var parent := _find_parent()
 	if parent:
 		options["follow"] = 3.0
@@ -112,6 +122,9 @@ func try_start() -> bool:
 					return start_castle()
 				"splash":
 					return start_splash()
+				"crab":
+					chase(prey)
+					return true
 				"follow":
 					follow(parent)
 					return true
@@ -168,6 +181,14 @@ func follow(p: Villager) -> void:
 	_copied = VillagerIdle.Act.NONE
 	v._idle.stop()
 
+## Sale corriendo atrás de un cangrejo.
+func chase(c: Crab) -> void:
+	v._idle.stop()
+	_begin(State.CRAB)
+	crab = c
+	_length = randf_range(CRAB_TIME.x, CRAB_TIME.y)
+	v.say(Villager.Bubble.EXCLAIM, 0.9, false)
+
 ## Deja de jugar (lo agarraron, se fue a otra cosa...).
 func cancel() -> void:
 	if state == State.NONE:
@@ -179,6 +200,7 @@ func cancel() -> void:
 		v._idle.stop()
 	state = State.NONE
 	_parent = null
+	crab = null
 	_cool = randf_range(COOL.x, COOL.y)
 
 ## Corre, camina a la orilla o atrás de sus padres (lo llama Villager._walk_ai). false si no.
@@ -192,6 +214,9 @@ func walk(dt: float) -> bool:
 			return true
 		State.GOING:
 			return _go_walk(dt)
+		State.CRAB:
+			_chase_walk(dt)
+			return true
 		State.FOLLOW:
 			return _follow_walk(dt)
 	return false
@@ -216,6 +241,9 @@ func update(dt: float) -> void:
 		State.GOING:
 			if _t > GIVE_UP:
 				cancel()
+		State.CRAB:
+			if not is_instance_valid(crab) or not crab.out() or _t >= _length:
+				_finish_chase()
 		State.SHORE:
 			_shore(dt)
 		State.FOLLOW:
@@ -563,3 +591,40 @@ func _move(vel: Vector2, _dt: float) -> void:
 			v._fall_from_shove()
 		elif Geometry2D.is_point_in_polygon(prev, v.island_poly):
 			v.global_position = prev
+
+# ---- Los cangrejos ----
+## Un cangrejo a la vista y cerca, o null.
+func _find_crab() -> Crab:
+	var best: Crab
+	var best_d := CRAB_RADIUS
+	for c: Crab in v.get_tree().get_nodes_in_group("crab"):
+		var d := c.point().distance_to(v.ground_point())
+		if c.out() and d < best_d:
+			best_d = d
+			best = c
+	return best
+
+func _chase_walk(dt: float) -> void:
+	if not is_instance_valid(crab):
+		v._hold_still()
+		return
+	var to := crab.point() - v.ground_point()
+	if to.length() <= CRAB_REACH:
+		crab.dig()
+		v._hold_still()
+		return
+	_face(to.normalized())
+	_move(to.normalized() * v.speed * CRAB_SPEED, dt)
+
+## Se le enterró (o se cansó de correrlo): si fue un buen rato, contento; y si se le escondió ahí
+## cerca, se rasca la cabeza.
+func _finish_chase() -> void:
+	var hid := is_instance_valid(crab) and not crab.out() and crab.point().distance_to(v.ground_point()) < 60.0
+	if _t >= PLAY_MIN * 0.5:
+		v.add_mood(VillagerMood.MOOD_PLAYED, "Persiguió un cangrejo")
+		v.say(Villager.Bubble.LAUGH, 1.4, false)
+	if hid:
+		cancel()
+		v._idle.play(VillagerIdle.Act.SCRATCH, 2.2)
+	else:
+		_stop_playing()

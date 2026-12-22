@@ -319,6 +319,7 @@ const EN := {
 	"Jugó a la mancha": "Played tag",
 	"Hizo un castillo de arena": "Built a sand castle",
 	"Chapoteó en la orilla": "Splashed by the shore",
+	"Persiguió un cangrejo": "Chased a crab",
 	"Se prendió fuego": "Caught fire",
 	"Devoto": "Devout",
 	"Devota": "Devout",

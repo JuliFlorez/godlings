@@ -210,6 +210,9 @@ func _ready() -> void:
 	calamities = Calamities.new()
 	calamities.world = self
 	add_child(calamities)
+	var crabs := Crab.Colony.new()
+	crabs.world = self
+	add_child(crabs)
 	placer = DecorPlacer.new()
 	placer.hud = hud
 	placer.props = props
