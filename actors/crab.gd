@@ -181,55 +181,52 @@ static func away(poly: PackedVector2Array, at: float, inset: float, threat: Vect
 	return 1.0 if ahead >= shore_point(poly, at - step, inset).distance_to(threat) else -1.0
 
 # ---- Dibujo ----
+## Todo en un solo dibujo (ver Batch): son varios y cada uno tiene muchas piecitas.
 func _draw() -> void:
 	var feet := Vector2(0, LIFT)
+	var b := Batch.new()
 	draw_set_transform(feet, 0.0, Vector2.ONE * _size)
 	if _sunk > 0.0:
-		# El montoncito de arena que deja
-		draw_colored_polygon(_ellipse(Vector2(0, -1), 10.0 * _sunk, 3.5 * _sunk), C_SAND)
+		b.ellipse(Vector2(0, -1), 10.0 * _sunk, 3.5 * _sunk, C_SAND)   # El montoncito de arena que deja
 	if state == State.HIDDEN:
 		if _t > _length - PEEK_TIME:
-			_draw_eyes(Vector2(0, 7))   # Asoma los ojos
+			_add_eyes(b, Vector2(0, 7))   # Asoma los ojos
+		b.draw(self)
 		return
 	if _sunk <= 0.0:
-		draw_colored_polygon(_ellipse(Vector2(0, 0), 10.0, 2.6), Color(0, 0, 0, 0.16))
+		b.ellipse(Vector2(0, 0), 10.0, 2.6, Color(0, 0, 0, 0.16))
+	b.draw(self)
 	# Hundiéndose, se achata contra el piso
 	draw_set_transform(feet + Vector2(0, _sunk * 2.0), 0.0, Vector2(1.0, 1.0 - 0.85 * _sunk) * _size)
+	b = Batch.new()
 	var walking := state == State.WALK or state == State.FLEE
-	var legs := PackedVector2Array()
 	for side: float in [-1.0, 1.0]:
 		for i in 3:
 			var lift := maxf(0.0, sin(_step + i * 2.1 + side)) * 2.0 if walking else 0.0
 			var hip := Vector2(side * 5.0, -5.0 + i * 1.2)
 			var knee := Vector2(side * (9.0 + i * 0.8), -5.5 + i * 1.6 - lift)
-			legs.append_array([hip, knee, knee, Vector2(side * (10.5 + i), -0.5 + i * 0.4 - lift)])
-	draw_multiline(legs, C_DARK, 1.4)
-	draw_colored_polygon(_ellipse(Vector2(0, -5), 7.6, 5.2), C_DARK)
-	draw_colored_polygon(_ellipse(Vector2(0, -5), 6.6, 4.3), C_SHELL)
-	draw_colored_polygon(_ellipse(Vector2(-1.8, -6.8), 2.6, 1.4), C_LIGHT)
-	_draw_eyes(Vector2.ZERO)
+			b.line(hip, knee, C_DARK, 1.4)
+			b.line(knee, Vector2(side * (10.5 + i), -0.5 + i * 0.4 - lift), C_DARK, 1.4)
+	b.ellipse(Vector2(0, -5), 7.6, 5.2, C_DARK, 14)
+	b.ellipse(Vector2(0, -5), 6.6, 4.3, C_SHELL, 14)
+	b.ellipse(Vector2(-1.8, -6.8), 2.6, 1.4, C_LIGHT)
+	_add_eyes(b, Vector2.ZERO)
 	# Las pinzas: en alto si escapa; parado, cada tanto chasquea
 	var up := 2.5 if state == State.FLEE else 0.0
 	var snap := 0.7 if state == State.REST and fposmod(_clock, 2.6) < 0.35 and fposmod(_clock, 0.18) < 0.09 else 0.25
 	for side: float in [-1.0, 1.0]:
 		var claw := Vector2(side * 10.0, -9.0 - up)
-		draw_line(Vector2(side * 5.5, -6.0), claw, C_DARK, 2.0, true)
-		draw_circle(claw, 3.4, C_DARK, true, -1.0, true)
-		draw_circle(claw, 2.6, C_SHELL, true, -1.0, true)
+		b.line(Vector2(side * 5.5, -6.0), claw, C_DARK, 2.0)
+		b.ellipse(claw, 3.4, 3.4, C_DARK)
+		b.ellipse(claw, 2.6, 2.6, C_SHELL)
 		# La boca de la pinza
 		var tip := claw + Vector2(side * 1.0, -3.4)
-		draw_colored_polygon(PackedVector2Array([claw, tip + Vector2(-snap * 2.6, 0), tip + Vector2(snap * 2.6, 0)]), C_DARK)
+		b.fan(PackedVector2Array([claw, tip + Vector2(-snap * 2.6, 0), tip + Vector2(snap * 2.6, 0)]), C_DARK)
+	b.draw(self)
 
-func _draw_eyes(sink: Vector2) -> void:
+func _add_eyes(b: Batch, sink: Vector2) -> void:
 	for side: float in [-1.0, 1.0]:
 		var eye := Vector2(side * 2.6, -12.5) + sink
-		draw_line(Vector2(side * 2.0, -8.5) + sink, eye, C_DARK, 1.2, true)
-		draw_circle(eye, 1.9, Color.WHITE, true, -1.0, true)
-		draw_circle(eye + Vector2(0, -0.2), 0.9, Color(0.08, 0.05, 0.05), true, -1.0, true)
-
-static func _ellipse(c: Vector2, rx: float, ry: float, n := 14) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in n:
-		var a := TAU * i / n
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	return pts
+		b.line(Vector2(side * 2.0, -8.5) + sink, eye, C_DARK, 1.2)
+		b.ellipse(eye, 1.9, 1.9, Color.WHITE, 8)
+		b.ellipse(eye + Vector2(0, -0.2), 0.9, 0.9, Color(0.08, 0.05, 0.05), 6)
