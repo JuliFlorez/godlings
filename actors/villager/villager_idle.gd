@@ -87,6 +87,8 @@ func start() -> void:
 		return   # Va a llorar a una tumba
 	if v._play.try_start():
 		return   # Se pone a jugar (los chicos)
+	if v._fish.try_fish_for_fire():
+		return   # Va a pescar para la fogata
 	var weights := _weights()
 	var total := NOTHING
 	for k: Act in weights:
@@ -123,7 +125,7 @@ func fish() -> void:
 	_begin(Act.FISH)
 	length = INF   # (Hasta que saque un pez: lo termina VillagerFish)
 
-## Un juego de chicos (ver VillagerPlay), que dura how_long (INF: hasta que lo corten).
+## Un juego de chicos (ver VillagerPlay) o algo en la fogata (ver VillagerCamp), que dura how_long (INF: hasta que lo corten).
 func play(a: Act, how_long: float) -> void:
 	stop()
 	_begin(a)

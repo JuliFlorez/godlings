@@ -333,6 +333,8 @@ var activity: VillagerIdle:
 var _fish: VillagerFish
 # --- El duelo (ver VillagerGrief): va a llorar a la tumba de los que quería ---
 var _grief: VillagerGrief
+# --- La fogata (ver VillagerCamp): al caer la noche se junta con los demás alrededor ---
+var _camp: VillagerCamp
 # --- Juegos (ver VillagerPlay): de chico juega a la mancha, en la orilla y sigue a sus padres ---
 var _play: VillagerPlay
 
@@ -413,6 +415,7 @@ func _init() -> void:
 	_fish = VillagerFish.new(self)
 	_grief = VillagerGrief.new(self)
 	_play = VillagerPlay.new(self)
+	_camp = VillagerCamp.new(self)
 	_burn = VillagerBurn.new(self)
 	_freeze = VillagerFreeze.new(self)
 	_flu = VillagerFlu.new(self)
@@ -712,6 +715,9 @@ func _walk_ai(dt: float) -> void:
 			return   # Va a llorar a una tumba (ver VillagerGrief)
 		if _play.walk(dt):
 			return   # Jugando (ver VillagerPlay)
+		_camp.seek()
+		if _camp.walk(dt):
+			return   # En la fogata, o yendo (ver VillagerCamp)
 		if going_home and _home.walk_home(dt):
 			return
 		if _sleep.seek_sleep():
@@ -2032,6 +2038,7 @@ func _process(dt: float) -> void:
 	_fish.update(dt)
 	_grief.update(dt)
 	_play.update(dt)
+	_camp.update(dt)
 	_update_wards(dt)
 	_update_waterline()
 	_scared = maxf(0.0, _scared - dt)

@@ -1,8 +1,9 @@
 extends Node2D
 class_name Decoration
-## Decoración de la isla (palmera, arbusto de bayas, flores, roca, antorcha, choza, altar de
+## Decoración de la isla (palmera, arbusto de bayas, flores, roca, antorcha, fogata, choza, altar de
 ## sacrificios), dibujada por código; se crean con make (la choza es una Hut, con lo suyo: los que
-## viven ahí, los nacimientos, el cartel y romperse). En el altar se sacrifican aldeanos (ver
+## viven ahí, los nacimientos, el cartel y romperse; y la fogata, una Campfire: la ronda de noche y
+## los peces que se cocinan). En el altar se sacrifican aldeanos (ver
 ## Altar). De noche las antorchas iluminan la isla alrededor (PointLight2D); la lluvia del diluvio
 ## las apaga hasta que para (ver Storm). Las palmeras y los arbustos se mecen con el viento (ver
 ## Wind). A las palmeras les crecen cocos y
@@ -20,6 +21,7 @@ const KINDS := {
 	"flowers": {"name": "Flores", "price": 6, "icon_scale": 1.7},
 	"rock": {"name": "Roca", "price": 5, "icon_scale": 1.5},
 	"torch": {"name": "Antorcha", "price": 12, "icon_scale": 0.62},
+	"campfire": {"name": "Fogata", "price": 45, "icon_scale": 0.85},
 	"hut": {"name": "Choza", "price": 40, "icon_scale": 0.46},
 	"altar": {"name": "Altar de sacrificios", "price": 120, "icon_scale": 0.52},
 }
@@ -37,6 +39,12 @@ const TORCH_LIGHT_ENERGY := 1.15
 ## Hasta dónde quema: la llama y el calor que sube (px arriba de su centro)
 const FLAME_HEAT: Array[float] = [0.0, 10.0, 20.0]
 const FLAME_REACH := 5.0
+## La fogata se dibuja en sus medidas y se agranda CAMPFIRE_SCALE veces. El medio de la llama (relativo
+## a la base), hasta dónde quema y cuánto más grande que el de la antorcha es su halo
+const CAMPFIRE_SCALE := 1.35
+const CAMPFIRE_FLAME := Vector2(0, -24)
+const CAMPFIRE_REACH := 11.0
+const CAMPFIRE_LIGHT_SCALE := 1.5
 static var _light_tex: GradientTexture2D
 
 var kind := "palm"
@@ -62,6 +70,7 @@ const HIT_RECTS := {
 	"flowers": Rect2(-15, -20, 30, 23),
 	"rock": Rect2(-21, -22, 42, 25),
 	"torch": Rect2(-12, -78, 24, 81),
+	"campfire": Rect2(Vector2(-26, -40) * CAMPFIRE_SCALE, Vector2(52, 50) * CAMPFIRE_SCALE),
 	"hut": Rect2(Vector2(-46, -80) * HUT_SCALE, Vector2(92, 82) * HUT_SCALE),
 	"altar": Rect2(Vector2(-62, -62) * ALTAR_SCALE, Vector2(124, 64) * ALTAR_SCALE),
 }
@@ -165,15 +174,15 @@ func _ready() -> void:
 		add_to_group("altar")   # Los aldeanos que soltás encima se sacrifican (ver Villager._stop_drag)
 		ritual = Altar.new()
 		add_child(ritual)
-	if (kind == "torch" or kind == "altar") and not ghost:
-		if kind == "torch":
-			add_to_group("torch")   # Los aldeanos la buscan para saber si los tienen arriba del fuego
+	if (kind == "torch" or kind == "altar" or kind == "campfire") and not ghost:
+		if kind != "altar":
+			add_to_group("torch")   # Los aldeanos las buscan para saber si los tienen arriba del fuego
 		_sky = get_tree().get_first_node_in_group("sky")
 		_light = PointLight2D.new()
 		_light.texture = _torch_light_texture()
 		_light.color = TORCH_LIGHT_COLOR
-		_light.position = Vector2(0, LIFT) + (TORCH_FLAME if kind == "torch" else ALTAR_LIGHT * ALTAR_SCALE)
-		_light.texture_scale = 1.0 if kind == "torch" else ALTAR_LIGHT_SCALE
+		_light.position = Vector2(0, LIFT) + (ALTAR_LIGHT * ALTAR_SCALE if kind == "altar" else _flame_at())
+		_light.texture_scale = {"altar": ALTAR_LIGHT_SCALE, "campfire": CAMPFIRE_LIGHT_SCALE}.get(kind, 1.0)
 		_light.enabled = false
 		add_child(_light)
 
@@ -185,14 +194,19 @@ func _tint() -> void:
 	else:
 		modulate = Color.WHITE
 
-## Antorcha: si el cuerpo del aldeano está en la llama o en el calor que sube de ella.
+## El medio de la llama de la antorcha o de la fogata, relativo a la base.
+func _flame_at() -> Vector2:
+	return CAMPFIRE_FLAME if kind == "campfire" else TORCH_FLAME
+
+## Antorcha o fogata: si el cuerpo del aldeano está en la llama o en el calor que sube de ella.
 ## (Mientras la mueven de lugar no quema, ni apagada por la lluvia.)
 func burns(v: Villager) -> bool:
 	if moving or _lit < 0.5:
 		return false
-	var flame := global_position + Vector2(0, LIFT) + TORCH_FLAME
+	var flame := global_position + Vector2(0, LIFT) + _flame_at()
+	var reach := CAMPFIRE_REACH if kind == "campfire" else FLAME_REACH
 	for h in FLAME_HEAT:
-		if v.body_distance(flame + Vector2(0, -h)) <= FLAME_REACH:
+		if v.body_distance(flame + Vector2(0, -h)) <= reach:
 			return true
 	return false
 
@@ -298,7 +312,7 @@ func _process(dt: float) -> void:
 	# La palmera y el arbusto se mecen, la antorcha titila y a las bayas se las van comiendo
 	if kind == "palm" or kind == "berries":
 		_sway(dt)
-	if kind == "palm" or kind == "torch" or kind == "berries" or kind == "altar":
+	if kind in ["palm", "torch", "campfire", "berries", "altar"]:
 		queue_redraw()
 	if (kind == "palm" or kind == "berries") and not ghost:
 		_grow_fruit(dt)
@@ -385,9 +399,14 @@ func _sign_text() -> String:
 func _draw_over() -> void:
 	pass
 
-## Una decoración nueva de ese tipo (ver KINDS): la choza es una Hut; las demás, Decoration.
+## Una decoración nueva de ese tipo (ver KINDS): la choza es una Hut y la fogata, una Campfire; las
+## demás, Decoration.
 static func make(k: String) -> Decoration:
-	var d: Decoration = Hut.new() if k == "hut" else Decoration.new()
+	var d: Decoration
+	match k:
+		"hut": d = Hut.new()
+		"campfire": d = Campfire.new()
+		_: d = Decoration.new()
 	d.kind = k
 	return d
 
@@ -411,12 +430,14 @@ static func bent_top(v: float, bend: float) -> Vector2:
 static func paint(ci: CanvasItem, k: String, v: float, t: float, fruit: Array[float] = ALL_FRUIT, lit := 1.0, label := "",
 		at := Vector2.ZERO, size := 1.0, wind := Vector2.ZERO) -> void:
 	ci.draw_set_transform(at, 0.0, Vector2.ONE * size)
-	var shadow: float = {"palm": 20.0, "hut": 44.0 * HUT_SCALE, "altar": 48.0 * ALTAR_SCALE}.get(k, 14.0)
+	var shadow: float = {"palm": 20.0, "campfire": 25.0 * CAMPFIRE_SCALE, "hut": 44.0 * HUT_SCALE, "altar": 48.0 * ALTAR_SCALE}.get(k, 14.0)
 	ci.draw_colored_polygon(_ellipse(Vector2(0, 2), shadow, 5), Color(0, 0, 0, 0.18))
 	if k == "hut":
 		ci.draw_set_transform(at, 0.0, Vector2.ONE * size * HUT_SCALE)   # La choza, en sus medidas
 	elif k == "altar":
 		ci.draw_set_transform(at, 0.0, Vector2.ONE * size * ALTAR_SCALE)
+	elif k == "campfire":
+		ci.draw_set_transform(at, 0.0, Vector2.ONE * size * CAMPFIRE_SCALE)
 	match k:
 		"palm": _paint_palm(ci, v, t, fruit, wind)
 		"berries":
@@ -427,6 +448,7 @@ static func paint(ci: CanvasItem, k: String, v: float, t: float, fruit: Array[fl
 		"flowers": _paint_flowers(ci, v)
 		"rock": _paint_rock(ci, v)
 		"torch": _paint_torch(ci, t, lit)
+		"campfire": _paint_campfire(ci, t, lit)
 		"hut": _paint_hut(ci, v, t, lit, label)
 		"altar": _paint_altar(ci, t, lit)
 
@@ -755,6 +777,60 @@ static func _paint_torch(ci: CanvasItem, t: float, lit := 1.0) -> void:
 	if lit > 0.05:   # Al apagarse la llama se achica hacia la copa
 		ci.draw_colored_polygon(_ellipse(Vector2(0, -58.0 - 8.0 * lit), 6.5 * flick * lit, 10.0 * flick * lit), Color(1.0, 0.5, 0.12))
 		ci.draw_colored_polygon(_ellipse(Vector2(0, -58.0 - 5.0 * lit), 3.2 * lit, 5.5 * flick * lit), Color(1.0, 0.92, 0.55))
+
+## La fogata: una ronda de piedras con unos troncos cruzados, y las llamas, que se mueven cada una a su
+## ritmo y largan chispas. lit: 1 prendida, 0 apagada por la lluvia (quedan los troncos y el humo).
+static func _paint_campfire(ci: CanvasItem, t: float, lit := 1.0) -> void:
+	var ink := C_HUT_INK
+	ci.draw_colored_polygon(_ellipse(Vector2(0, -2), 19.0, 7.0), Color(0.2, 0.15, 0.13))   # Las cenizas
+	for i in range(7, 14):   # Las piedras de atrás...
+		_campfire_stone(ci, i)
+	if lit > 0.05:
+		ci.draw_circle(Vector2(0, -16), 30.0 * (1.0 + sin(t * 13.0) * 0.04), Color(1.0, 0.6, 0.2, 0.13 * lit), true, -1.0, true)
+	for trunk: Array in [[Vector2(-15, -1), Vector2(9, -13)], [Vector2(15, -1), Vector2(-9, -13)], [Vector2(-2, 2), Vector2(2, -14)]]:
+		ci.draw_line(trunk[0], trunk[1], ink, 7.4, true)
+		ci.draw_line(trunk[0], trunk[1], C_HUT_WOOD.darkened(0.12), 5.4, true)
+		ci.draw_circle(trunk[0], 2.6, Color(0.78, 0.58, 0.34), true, -1.0, true)   # La punta cortada
+	ci.draw_colored_polygon(_ellipse(Vector2(0, -7), 8.0, 3.0), Color(0.3, 0.09, 0.05).lerp(Color(1.0, 0.45, 0.12), lit))
+	if lit > 0.05:
+		for f: Array in [[Color(1.0, 0.42, 0.1), 1.0], [Color(1.0, 0.68, 0.18), 0.66], [Color(1.0, 0.94, 0.6), 0.34]]:
+			var k: float = f[1] * lit
+			for tongue: Vector3 in [Vector3(-7, 21, 1.3), Vector3(7, 23, 4.1), Vector3(0, 33, 0.0)]:   # (x, alto, desfasaje)
+				_flame_tongue(ci, Vector2(tongue.x * (0.6 + 0.4 * f[1]), -4.0), 8.5 * k,
+						tongue.y * k * (1.0 + 0.12 * sin(t * 11.0 + tongue.z * 3.0)), sin(t * 7.0 + tongue.z) * 3.0 * k, f[0])
+		for i in 4:   # Chispas
+			var k := fposmod(t * 0.7 + i * 0.27, 1.0)
+			ci.draw_circle(Vector2(sin(k * 7.0 + i * 2.0) * 7.0, -24.0 - k * 34.0), 1.3 * (1.0 - k) + 0.3,
+					Color(1.0, 0.75, 0.3, lit * (1.0 - k)), true, -1.0, true)
+	if lit < 0.95:   # Mojada: humo
+		for i in 3:
+			var k := fposmod(t * 0.3 + i / 3.0, 1.0)
+			ci.draw_circle(Vector2(sin(k * 5.0 + i) * 4.0, -12.0 - k * 34.0), 3.0 + k * 5.0,
+					Color(0.75, 0.75, 0.78, 0.4 * (1.0 - lit) * (1.0 - k)), true, -1.0, true)
+	for i in 7:   # ...y las de adelante
+		_campfire_stone(ci, i)
+
+## Una de las 14 piedras de la ronda (de la 0 a la 6, las de adelante).
+static func _campfire_stone(ci: CanvasItem, i: int) -> void:
+	var a := TAU * (i + 0.5) / 14.0
+	var c := Vector2(cos(a) * 21.0, -2.0 + sin(a) * 8.0)
+	var size := 1.0 + 0.18 * sin(i * 2.7)
+	ci.draw_colored_polygon(_ellipse(c, 5.4 * size, 4.4 * size), Color(0.3, 0.29, 0.33))
+	ci.draw_colored_polygon(_ellipse(c, 4.5 * size, 3.5 * size), Color(0.56, 0.55, 0.6).darkened(0.12 * (i % 3)))
+	ci.draw_colored_polygon(_ellipse(c + Vector2(-1.0, -1.2), 2.0 * size, 1.1 * size), Color(0.72, 0.71, 0.76))
+
+## Una lengua de fuego: panzona abajo y en punta arriba, corrida sway para un costado.
+static func _flame_tongue(ci: CanvasItem, base: Vector2, w: float, h: float, sway: float, col: Color) -> void:
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for i in 9:
+		var s := i / 8.0
+		var half := w * 0.5 * sin(PI * pow(lerpf(0.12, 1.0, s), 0.6)) * 1.25
+		var mid := base + Vector2(sway * s * s, -h * s)
+		left.append(mid + Vector2(-half - 0.05, 0))
+		right.append(mid + Vector2(half + 0.05, 0))
+	right.reverse()
+	ci.draw_colored_polygon(left + right, col)
 
 static func _ellipse(c: Vector2, rx: float, ry: float, n := 16) -> PackedVector2Array:
 	var pts := PackedVector2Array()

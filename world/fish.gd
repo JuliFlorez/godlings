@@ -16,6 +16,7 @@ const C_BELLY := Color(0.78, 0.86, 0.9)
 const C_FIN := Color(0.95, 0.6, 0.3)
 const C_LINE := Color(0.13, 0.17, 0.24)
 const C_BONE := Color(0.95, 0.93, 0.85)
+const C_ROAST := Color(0.66, 0.36, 0.14)   # Asado (ver Campfire.Roast)
 
 var _flop := FLOP_TIME
 var _eaten := 0.0                 # 0..1 lo que ya se comieron
@@ -61,8 +62,9 @@ func _draw() -> void:
 	paint(self, Vector2(0, -2.5 - hop), 1.0, sin(t * 0.5) * 0.25 * k, sin(t) * k, _eaten)
 
 ## Dibuja un pez en ci, con el centro en at (size: 1 = LEN), girado angle, doblado bend (-1..1;
-## coletea) y comido eaten (0..1, desde la cabeza: lo que queda es la cola y las espinas).
-static func paint(ci: CanvasItem, at: Vector2, size: float, angle: float, bend: float, eaten := 0.0) -> void:
+## coletea), comido eaten (0..1, desde la cabeza: lo que queda es la cola y las espinas) y asado
+## cooked (0..1).
+static func paint(ci: CanvasItem, at: Vector2, size: float, angle: float, bend: float, eaten := 0.0, cooked := 0.0) -> void:
 	var s := LEN * size / 2.0   # Medio largo
 	var xf := Transform2D(angle, at)
 	var body := PackedVector2Array()
@@ -77,10 +79,10 @@ static func paint(ci: CanvasItem, at: Vector2, size: float, angle: float, bend: 
 	var tail_w := _wag(-1.0, bend) * s
 	var tail := PackedVector2Array([xf * Vector2(-0.62 * s, _wag(-0.62, bend) * s), xf * Vector2(-1.0 * s, -0.42 * s + tail_w),
 			xf * Vector2(-0.88 * s, tail_w), xf * Vector2(-1.0 * s, 0.42 * s + tail_w)])
-	ci.draw_colored_polygon(tail, C_FIN)
+	ci.draw_colored_polygon(tail, C_FIN.lerp(C_ROAST.darkened(0.2), cooked))
 	ci.draw_polyline(_closed(tail), C_LINE, 0.12 * s, true)
 	if eaten < 0.97:
-		ci.draw_colored_polygon(body, C_BACK)
+		ci.draw_colored_polygon(body, C_BACK.lerp(C_ROAST, cooked))
 		var belly := PackedVector2Array()
 		for i in n + 1:
 			var u := lerpf(cut, -0.7, float(i) / n)
@@ -88,7 +90,7 @@ static func paint(ci: CanvasItem, at: Vector2, size: float, angle: float, bend: 
 		for i in n + 1:
 			var u := lerpf(-0.7, cut, float(i) / n)
 			belly.append(xf * Vector2(u * s, _half(u) * 0.15 * s + _wag(u, bend) * s))
-		ci.draw_colored_polygon(belly, C_BELLY)
+		ci.draw_colored_polygon(belly, C_BELLY.lerp(C_ROAST.lightened(0.3), cooked))
 		ci.draw_polyline(_closed(body), C_LINE, 0.12 * s, true)
 	if eaten < 0.15:
 		var eye := xf * Vector2(0.62 * s, -0.08 * s + _wag(0.62, bend) * s)

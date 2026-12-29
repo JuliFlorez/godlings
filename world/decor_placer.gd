@@ -293,6 +293,7 @@ func _remove(d: Decoration) -> void:
 	# comerle las bayas)
 	d.remove_from_group("berry_bush")
 	d.remove_from_group("hut")   # Los que vivían ahí se quedan sin casa (ver VillagerHome.has_home)
+	d.remove_from_group("campfire")   # Los que estaban en la ronda se van (ver VillagerCamp)
 	d.remove_from_group("altar")   # Si estaban sacrificando a alguien, se salva (ver Altar)
 	d.reparent(get_parent())
 	var tw := d.create_tween()

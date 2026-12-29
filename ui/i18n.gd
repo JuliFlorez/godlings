@@ -315,6 +315,8 @@ const EN := {
 	"La revoleaste": "You threw her",
 	"Le cayó un coco en la cabeza": "A coconut fell on their head",
 	"Pescó un pez": "Caught a fish",
+	"Estuvo en la fogata": "Spent time by the campfire",
+	"Comió pescado asado": "Ate roasted fish",
 	"Fue a llorar a una tumba": "Went to cry at a grave",
 	"Jugó a la mancha": "Played tag",
 	"Hizo un castillo de arena": "Built a sand castle",
@@ -410,6 +412,7 @@ const EN := {
 	"Flores": "Flowers",
 	"Roca": "Rock",
 	"Antorcha": "Torch",
+	"Fogata": "Campfire",
 	# Mundo
 	"+%d ofrendas": "+%d offerings",
 	"Desbloqueá la pistola en la tienda": "Unlock the gun in the shop",

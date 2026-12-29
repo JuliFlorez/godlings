@@ -750,6 +750,8 @@ func save_game() -> void:
 				entry.name = (d as Hut).hut_name   # Lo que dice el cartel de la choza
 			if d.stains > 0:
 				entry.stains = d.stains   # La sangre del altar
+			if d is Campfire:
+				entry.fish = (d as Campfire).roasts().size()   # Los peces que le trajeron
 			decorations.append(entry)
 	var graves := []
 	for g: Grave in get_tree().get_nodes_in_group("grave"):
@@ -823,6 +825,9 @@ func _load_game() -> bool:
 		if deco is Hut:
 			(deco as Hut).hut_name = d.get("name", "")
 		deco.stains = d.get("stains", 0)
+		if deco is Campfire:
+			for i: int in d.get("fish", 0):
+				(deco as Campfire).hang_fish()
 		decos.append(deco)
 	for d: Dictionary in cfg.get_value("island", "graves", []):
 		var grave := Grave.from_dict(d)
