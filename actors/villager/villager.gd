@@ -64,6 +64,9 @@ const SINK_SPEED  := 120.0    # px/s al hundirse
 const FADE_RATE   := 0.6      # Alfa por segundo que se reduce
 var drowning := false
 var drown_elapsed := 0.0
+## Quién se lo lleva por el agua: la ola gigante (ver Wave) o el kraken (ver Kraken). Mientras tanto lo
+## mueve él y no se ahoga; cuenta como flotando (in_water), así que igual se lo puede agarrar.
+var carrier: Node2D
 
 # Comido por el tiburón
 var eaten := false
@@ -345,6 +348,11 @@ var _statue: VillagerStatue
 var _canoe: VillagerCanoe
 ## La canoa en la que va (lo mueve ella), o null.
 var boat: Canoe
+## Es uno de los visitantes, que todavía no bajó de su canoa (ver VisitorBoat): no cuenta como de la isla
+## ni se guarda.
+func visiting() -> bool:
+	return boat is VisitorBoat
+
 ## Trabajando en la huerta o en una obra, en la estatua o pescando en la canoa (o yendo).
 func working() -> bool:
 	return _farm.busy() or _build.busy() or _statue.busy() or _canoe.busy()
@@ -533,6 +541,8 @@ func exit_water() -> void:
 	# (y el que flota en la isla inundada no estaba en el mar)
 	if (drowning and not dragging) or flooded:
 		return
+	if is_instance_valid(carrier):
+		return   # Lo tiene la ola, o el kraken lo levantó: lo suelta él
 	var was_floating := in_water
 	in_water = false
 	drowning = false
@@ -623,6 +633,10 @@ func _tornado_physics() -> void:
 ## tierra) y, si no lo sacan a tiempo, se ahoga: se hunde y se desvanece.
 func _water_physics(dt: float) -> void:
 	bob_t += dt
+	if is_instance_valid(carrier):   # Se lo llevan (ver carrier): lo mueve la ola, o el kraken
+		velocity = Vector2.ZERO
+		drown_elapsed = 0.0
+		return
 
 	# En la isla inundada: si bajó el agua queda en tierra; si no, la corriente se lo lleva
 	if flooded and not drowning:
@@ -1510,6 +1524,23 @@ func scare(time: float, from: Vector2) -> void:
 	if rig and is_idle():
 		rig.set_facing_left(from.x < global_position.x)
 
+## Sale corriendo para el lado contrario de from (ve venir una ola, un tentáculo...), durante time segundos.
+func run_from(from: Vector2, time: float) -> void:
+	if is_zombie():
+		return   # Al zombi no lo asusta nada
+	wake_up()
+	if not is_idle():
+		return
+	if chat_with:
+		end_chat()
+	if food:
+		food.release_eater()
+	_scram = maxf(_scram, time)
+	dir = (global_position - from).normalized()
+	_update_sprite_flip()
+	_resting = false
+	wander_timer = maxf(wander_timer, time)
+
 func is_scared() -> bool:
 	return _scared > 0.0
 
@@ -1544,6 +1575,7 @@ func can_be_lifted() -> bool:
 func enter_tornado(t: Tornado) -> void:
 	wake_up(false)
 	tornado = t
+	carrier = null
 	if food:
 		food.release_eater()
 	falling = false
@@ -1572,16 +1604,28 @@ func exit_tornado(vel: Vector2) -> void:
 ## se lo lleva hacia la orilla. Como en el mar, si no lo rescatan se ahoga (si el agua baja
 ## antes, se salva).
 func _swept_by_flood() -> void:
+	swept_away(null)
+	flooded = true
+	water_surface_y = global_position.y + FLOOD_DEPTH
+
+## Si lo puede agarrar una ola (vivo o cadáver, en la isla).
+func can_be_swept() -> bool:
+	return can_blast() and not dragging and not falling and tornado == null and boat == null and not is_instance_valid(carrier) \
+			and (not in_water or flooded)
+
+## Se lo lleva el agua: queda flotando donde está. by: el que lo mueve desde ahora (ver carrier), o null.
+func swept_away(by: Node2D) -> void:
+	wake_up(false)
 	if food:
 		food.release_eater()
 	_start_floating()
-	flooded = true
-	water_surface_y = global_position.y + FLOOD_DEPTH
+	carrier = by
+	water_surface_y = global_position.y
 	z_index = 0
 	velocity = Vector2.ZERO
 	shove_vel = Vector2.ZERO
 	shove_timer = 0.0
-	if not dead:
+	if not dead and is_inside_tree():
 		_voice.pitch_scale = _voice_pitch * randf_range(0.96, 1.04)
 		_voice.play()
 		if randf() < VillagerFlu.SOAKED_CATCH:
@@ -2098,7 +2142,7 @@ func _update_waterline() -> void:
 	if _waterline == null:
 		return
 	var aboard := boat != null and not _canoe.hopping()
-	var cut := (in_water or aboard) and not dragging
+	var cut := (in_water or aboard) and not dragging and not (carrier is Kraken)   # (El kraken lo levanta entero)
 	for m: ShaderMaterial in [_waterline, _burn.xray_mat]:
 		if m == null:
 			continue
@@ -2240,6 +2284,7 @@ func _start_fall() -> void:
 
 ## Soltado con impulso: sale volando con la velocidad del mouse, incluso desde el agua.
 func _launch(vel: Vector2, from_island: bool) -> void:
+	carrier = null
 	in_water = false
 	flooded = false
 	drowning = false

@@ -212,6 +212,7 @@ func _impact(m: Dictionary) -> void:
 		var shark := node as Shark
 		if shark.alive_near(at, KILL_RADIUS + 20.0):
 			shark.blast(Vector2(signf(shark.global_position.x - at.x) * 300.0, -320.0))
+	Kraken.hurt_near(get_tree(), at, KILL_RADIUS)
 
 	_embers(at, 30)
 	if wet:

@@ -19,8 +19,8 @@ static var show_fps := false
 ## Si los aldeanos se dan vuelta de a poco (se achatan hasta quedar de canto, como un papel) o de
 ## golpe. Viene apagado (ver VillagerRig._process).
 static var smooth_turn := false
-## Si cada tanto pasan cosas solas: brotes de gripe, lluvias de meteoritos y terremotos (ver
-## Calamities). Vienen prendidos.
+## Si cada tanto pasan cosas solas: brotes de gripe, lluvias de meteoritos, terremotos, visitantes
+## y eclipses (ver Calamities). Vienen prendidos.
 static var random_events := true
 static var _initialized := false
 

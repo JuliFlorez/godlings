@@ -90,6 +90,8 @@ func _shoot(at: Vector2) -> void:
 		(hit as Villager).shoot(at, dir)
 	elif hit is Shark:
 		(hit as Shark).shoot(at, dir)
+	elif Kraken.hurt_near(get_tree(), at, 4.0):
+		_puff(at, Kraken.C_SKIN, 16)
 	elif hit is Area2D:
 		_puff(at, Color(0.85, 0.95, 1.0), 14)       # Salpicadura en el agua
 	elif _on_island(at):

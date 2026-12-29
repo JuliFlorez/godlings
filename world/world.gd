@@ -59,6 +59,7 @@ var island_poly_global: PackedVector2Array
 var hud: HUD
 var placer: DecorPlacer
 var sharks: Array[Shark] = []
+var kraken: Kraken
 ## Aldeanos y decoraciones, ordenados por Y para que el de adelante tape al de atrás.
 var props: Node2D
 ## Manchas en el piso (charcos de sangre): siempre debajo de aldeanos y decoraciones.
@@ -211,6 +212,9 @@ func _ready() -> void:
 	# Últimos hijos: reciben los clicks antes que el sol/luna y los aldeanos
 	for power in _create_powers():
 		add_child(power)
+	kraken = Kraken.new()   # Escondido hasta que se compra en la tienda
+	add_child(kraken)
+	Game.events.kraken_changed.connect(func(on: bool): kraken.set_active(on))
 	calamities = Calamities.new()
 	calamities.world = self
 	add_child(calamities)
@@ -267,7 +271,7 @@ func _ready() -> void:
 ## nuevo va acá (ver Power).
 func _create_powers() -> Array[Power]:
 	var list: Array[Power] = [Gun.new(), Lightning.new(), Fireball.new(), Frost.new(), Meteor.new(), Tornado.new(), Storm.new(),
-			Quake.new(), Plague.new(), Spore.new(), Charm.make(Charm.Kind.DISCORD), Feed.new(), Cure.new(),
+			Quake.new(), Wave.new(), Gust.new(), Plague.new(), Spore.new(), Charm.make(Charm.Kind.DISCORD), Feed.new(), FoodRain.new(), Cure.new(),
 			Miracle.make(Miracle.Kind.VACCINE), Miracle.make(Miracle.Kind.SHIELD),
 			Miracle.make(Miracle.Kind.RESURRECT), Charm.make(Charm.Kind.CUPID),
 			Charm.make(Charm.Kind.FRIENDSHIP)]
@@ -482,7 +486,7 @@ func alive_villagers() -> int:
 	var n := 0
 	for v in get_tree().get_nodes_in_group("villager"):
 		var villager := v as Villager
-		if villager and villager.is_alive():
+		if villager and villager.is_alive() and not villager.visiting():
 			n += 1
 	return n
 
@@ -502,7 +506,7 @@ func _devotion_rate() -> float:
 	var n := 0
 	for node in get_tree().get_nodes_in_group("villager"):
 		var v := node as Villager
-		if v and v.is_alive():
+		if v and v.is_alive() and not v.visiting():
 			sum += v.faith
 			n += 1
 	if n == 0:
@@ -528,7 +532,7 @@ func _update_outbreak(dt: float) -> void:
 	var healthy: Array[Villager] = []
 	for node in get_tree().get_nodes_in_group("villager"):
 		var v := node as Villager
-		if v == null or not v.is_alive():
+		if v == null or not v.is_alive() or v.visiting():
 			continue
 		if v.has_flu():
 			return
@@ -574,7 +578,7 @@ func debug_infect(n: int) -> int:
 	var healthy: Array[Villager] = []
 	for node in get_tree().get_nodes_in_group("villager"):
 		var v := node as Villager
-		if v and v.flu == VillagerFlu.Stage.HEALTHY and v.is_alive():
+		if v and v.flu == VillagerFlu.Stage.HEALTHY and v.is_alive() and not v.visiting():
 			healthy.append(v)
 	healthy.shuffle()
 	n = mini(n, healthy.size())
@@ -763,7 +767,7 @@ func save_game() -> void:
 	var ids := []
 	for node in get_tree().get_nodes_in_group("villager"):
 		var v := node as Villager
-		if v == null or not v.is_alive() or v.drowning:   # El que se está hundiendo no se guarda
+		if v == null or not v.is_alive() or v.drowning or v.visiting():   # El que se está hundiendo no se guarda, ni las visitas
 			continue
 		var feet := v.global_position - Vector2(0, v.sleep_drop)   # Si está acostado durmiendo, parado
 		var standing := (v.is_idle() or v.asleep) and Geometry2D.is_point_in_polygon(feet, island_poly_global)

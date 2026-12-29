@@ -32,10 +32,13 @@ const KEYS := {
 	&"power_tornado": [KEY_T],                      # Sacar o guardar el tornado
 	&"power_storm": [KEY_D],                        # Desatar o calmar el diluvio
 	&"power_quake": [KEY_K],                        # Desatar o calmar el terremoto
+	&"power_wave": [KEY_W],                         # Desatar la ola gigante
+	&"power_gust": [KEY_S],                         # Sacar o guardar la ráfaga de viento
 	&"power_plague": [KEY_P],                       # Sacar o guardar la peste
 	&"power_spore": [KEY_Z],                        # Sacar o guardar la espora zombi
 	&"power_discord": [KEY_E],                      # Sacar o guardar la manzana de la discordia
 	&"power_feed": [KEY_F],                         # Sacar o guardar la comida
+	&"power_foodrain": [KEY_U],                     # Hacer llover comida, o pararla
 	&"power_cure": [KEY_C],                         # Sacar o guardar curar
 	&"power_vaccine": [KEY_V],                      # Sacar o guardar la vacuna
 	&"power_shield": [KEY_O],                       # Sacar o guardar el escudo

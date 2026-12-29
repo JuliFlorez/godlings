@@ -29,9 +29,9 @@ const COMMANDS := [
 	["lider / leader", "Elige ya al líder de la tribu y dice quién es"],
 	["hambre / hunger [n]", "Pone el hambre de todos en n, de 0 a 100 (por defecto 80)"],
 	["plegaria / prayer [n]", "Hace que n aldeanos te pidan algo ya, si tienen qué (por defecto 1)"],
-	["evento / event [n]", "Hace pasar ya un evento al azar: 1 un brote de gripe, 2 una lluvia de meteoritos, 3 un terremoto (por defecto, cualquiera)"],
+	["evento / event [n]", "Hace pasar ya un evento al azar: 1 un brote de gripe, 2 una lluvia de meteoritos, 3 un terremoto, 4 visitantes en canoa, 5 un eclipse (por defecto, cualquiera)"],
 	["edad / age [n]", "Pone a todos en n días (por defecto 7, ya viejos; con 10 se mueren de viejos)"],
-	["desbloquear / unlock", "Pistola, rayo, fuego, hielo, meteorito, tornado, diluvio, terremoto, peste, espora, discordia, curar, vacuna, escudo, resurrección, Cupido, amistad, Luna de Sangre y todos los tiburones"],
+	["desbloquear / unlock", "Pistola, rayo, fuego, hielo, meteorito, tornado, diluvio, terremoto, ola gigante, ráfaga, peste, espora, discordia, lluvia de comida, curar, vacuna, escudo, resurrección, Cupido, amistad, Luna de Sangre, el kraken y todos los tiburones"],
 	["todo / all", "Todo lo anterior junto"],
 	["limpiar / clear", "Borra la consola"],
 ]
@@ -260,8 +260,9 @@ func _unlock_all() -> void:
 	for power in Power.all():
 		power.unlocked = true
 	Game.blood_moon = true
+	Game.give_kraken()
 	for i in Shark.MAX:
 		if not Game.shark_owned[i]:
 			Game.give_shark(i)
 	Game.events.changed.emit()
-	_ok(tr("Desbloqueado: pistola, rayo, fuego, hielo, meteorito, tornado, diluvio, terremoto, peste, espora, discordia, curar, vacuna, escudo, resurrección, Cupido, amistad, Luna de Sangre y %d tiburones") % Shark.MAX)
+	_ok(tr("Desbloqueado: pistola, rayo, fuego, hielo, meteorito, tornado, diluvio, terremoto, ola gigante, ráfaga, peste, espora, discordia, lluvia de comida, curar, vacuna, escudo, resurrección, Cupido, amistad, Luna de Sangre, el kraken y %d tiburones") % Shark.MAX)

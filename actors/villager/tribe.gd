@@ -45,7 +45,7 @@ static func is_leader(v: Villager) -> bool:
 
 ## Si puede ser el líder: vivo y en la isla, grande y sin ser un zombi.
 static func can_lead(v: Villager) -> bool:
-	return is_instance_valid(v) and not v.is_queued_for_deletion() and v.is_alive() and not v.drowning \
+	return is_instance_valid(v) and not v.is_queued_for_deletion() and v.is_alive() and not v.visiting() and not v.drowning \
 			and not v.is_zombie() and not v.is_child()
 
 ## Cuánto lo aceptan los de tribe (los vivos): su carisma más lo que lo quiere cada uno.
@@ -61,7 +61,7 @@ static func members(tree: SceneTree) -> Array:
 	var out := []
 	for node in tree.get_nodes_in_group("villager"):
 		var v := node as Villager
-		if v and not v.is_queued_for_deletion() and v.is_alive() and not v.is_zombie():
+		if v and not v.is_queued_for_deletion() and v.is_alive() and not v.visiting() and not v.is_zombie():
 			out.append(v)
 	return out
 

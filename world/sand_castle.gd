@@ -29,6 +29,11 @@ func build(amount: float) -> void:
 func done() -> bool:
 	return progress >= 1.0
 
+## Se lo lleva una ola.
+func wash() -> void:
+	if not crumbling():
+		_crumble = 0.0
+
 func crumbling() -> bool:
 	return _crumble >= 0.0
 

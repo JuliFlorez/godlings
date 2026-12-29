@@ -64,6 +64,11 @@ const MOOD_BONKED := -5.0
 const MOOD_BURNED := -12.0         # Se prendió fuego y se salvó
 const MOOD_FROZEN := -8.0          # Lo congelaste (ver VillagerFreeze)
 const MOOD_QUAKE := -8.0           # Hubo un terremoto (ver Quake)
+const MOOD_WAVE := -10.0           # Se lo llevó una ola (ver Wave)
+const MOOD_KRAKEN := -15.0         # Lo agarró el kraken y se salvó (ver Kraken)
+const MOOD_ECLIPSE := -5.0         # Hubo un eclipse (ver Sky.start_eclipse)
+const MOOD_ROOF := -6.0            # El viento le voló el techo (ver Hut.unroof)
+const MOOD_ARRIVED := 10.0         # Vino de otra isla y se quedó (ver VisitorBoat)
 ## Cuando cambia lo que es con alguien (ver Relations): [cuánto, por qué]
 const MOOD_EVENTS := {
 	Relations.Event.FRIENDS: [8.0, "Se hizo un amigo"],

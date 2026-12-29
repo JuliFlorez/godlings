@@ -63,7 +63,7 @@ func has_spear() -> bool:
 	return state in [State.GOING, State.PIER, State.BOARD, State.FISHING, State.LAND, State.RETURN]
 
 func rowing() -> bool:
-	return state == State.OUT or state == State.BACK
+	return state == State.OUT or state == State.BACK or (v.boat is VisitorBoat and (v.boat as VisitorBoat).rowing())
 
 ## Saltando a la canoa o al muelle.
 func hopping() -> bool:
@@ -258,7 +258,7 @@ func _sail(dt: float) -> void:
 			if _hop(_ashore()):
 				_step_off()
 			return
-	v.global_position = boat.seat()
+	v.global_position = boat.seat_of(v)
 	v.rotation = boat.rotation
 
 ## Salta de donde estaba a to. true al llegar.

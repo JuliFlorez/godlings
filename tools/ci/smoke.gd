@@ -73,6 +73,7 @@ func _process(_delta: float) -> bool:
 				print("Prueba de humo: terminó con %d aldeanos vivos" % _villagers().size())
 				quit(0)
 				return true
+			_world.debug_spawn_villagers(5)   # Que haya qué comparar, aunque los poderes hayan matado a casi todos
 			_world.save_game()
 			_saved = _snapshot()
 			print("Prueba de humo: guardó la partida con %d aldeanos; vuelve a cargar el mundo" % (_saved.size() - 1))
@@ -215,6 +216,10 @@ func _use_powers() -> void:
 		p.set_armed(false)
 		print("Prueba de humo: usó " + p.id)
 	if _round == 2:
+		Game.give_kraken()
+		VisitorBoat.arrive(_world)
+		_world.get_node("Sky").start_eclipse()
+		print("Prueba de humo: el kraken, visitantes y un eclipse")
 		for p in Power.all():
 			if not p.aims:
 				p.set_armed(true)

@@ -22,6 +22,7 @@ const C_CRUST_LIGHT := Color(0.98, 0.78, 0.42)
 const C_GLOW := Color(1.0, 0.9, 0.55)
 
 var state := State.FALLING
+var faith_gain := FAITH
 var meant_for: Villager          # Al que se lo tiraste (o null)
 var _floor_y := 0.0
 var _vy := 0.0
@@ -91,7 +92,7 @@ func nibble(progress: float) -> void:
 
 ## Comida del cielo: además de sacarle el hambre, le sube la fe.
 func finish_eating(v: Villager) -> void:
-	v.add_faith(FAITH)
+	v.add_faith(faith_gain)
 	v.answer_prayers(VillagerPrayer.Ask.FOOD)   # Si te estaba pidiendo comida, se la cumpliste
 	v.add_mood(VillagerMood.MOOD_MANNA, "Le mandaste comida del cielo")
 	v.say(Villager.Bubble.HEART, 1.4, false)
@@ -130,7 +131,10 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, 16.0 + pulse * 3.0, Color(C_GLOW, 0.25), true, -1.0, true)
 		draw_set_transform(Vector2.ZERO)
 		draw_colored_polygon(Coconut._ellipse(c + Vector2(0, 6), 12.0, 3.5), Color(0, 0, 0, 0.18))
-	paint_bread(self, c, 1.0 - 0.25 * _bites)
+	_paint_food(c, 1.0 - 0.25 * _bites)
+
+func _paint_food(c: Vector2, s: float) -> void:
+	paint_bread(self, c, s)
 
 ## Un pan dorado con tres cortes, centrado en c (s: escala; 1 mide unos 22 px de ancho).
 static func paint_bread(ci: CanvasItem, c: Vector2, s: float) -> void:

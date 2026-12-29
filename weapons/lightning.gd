@@ -163,6 +163,8 @@ func _strike(at: Vector2) -> void:
 			shark.zap(at)
 			zapped_sharks.append(shark)
 
+	Kraken.hurt_near(get_tree(), at, 16.0)
+
 	# En el agua la descarga se esparce: fríe a todos los que flotan cerca
 	var water := _water_rect()
 	var wet := water.has_point(at) and not _on_island(at)

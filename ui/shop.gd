@@ -18,7 +18,7 @@ const TABS := {
 	Tab.EVIL: ["Poderes malos", "evil", UiStyle.C_EVIL, "Para castigar a tus aldeanos (y sacrificarlos). Cuestan ofrendas y sacrificios."],
 	Tab.GOOD: ["Poderes buenos", "holy", UiStyle.C_HOLY, "Para cuidar a tus aldeanos y juntarlos."],
 	Tab.SKY: ["Cielo y tiburones", "shark", UiStyle.C_DEVOTION,
-			"La Luna de Sangre se come a los que le soltás encima; los tiburones patrullan el agua. Cuestan ofrendas y sacrificios."],
+			"La Luna de Sangre se come a los que le soltás encima; los tiburones patrullan el agua y el kraken agarra a los de la orilla. Cuestan ofrendas y sacrificios."],
 }
 const TAB_H := 34.0
 const TAB_ICON := 18
@@ -40,6 +40,7 @@ var _deco_buttons := {}       # kind -> Button
 var _power_btns := {}         # Power -> Button
 var _moon_btn: Button
 var _sharks: Array[Dictionary] = []   # Por tarjeta: {btn, icon, price, status}
+var _kraken := {}                     # Ídem
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -162,22 +163,40 @@ func _build_sky(page: Control) -> void:
 	shark_col.add_child(_section(tr("Tiburones (máx. %d)") % Shark.MAX))
 	var shark_row := _row(shark_col)
 	for i in Shark.MAX:
-		var icon := CenterContainer.new()
-		icon.add_child(HudIcon.make("shark", 40))
-		var b := _card(shark_row, icon, tr("Tiburón %d") % (i + 1), Shark.PRICE, "Comprar", Shark.SACRIFICES)
-		var card := b.get_parent()
-		var price: Control = card.get_node("Price")
-		var status := UiStyle.label("", 12, UiStyle.C_TEXT)
-		status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		card.add_child(status)
-		card.move_child(status, price.get_index())
-		b.pressed.connect(func():
+		var card := _beast_card(shark_row, "shark", tr("Tiburón %d") % (i + 1), Shark.PRICE, Shark.SACRIFICES)
+		(card.btn as Button).pressed.connect(func():
 			if Game.shark_owned[i]:
 				Game.set_shark_on(i, not Game.shark_on[i])
 			else:
 				Game.buy_shark()
 			_sync())
-		_sharks.append({"btn": b, "icon": icon, "price": price, "status": status})
+		_sharks.append(card)
+
+	var kraken_col := VBoxContainer.new()
+	kraken_col.add_theme_constant_override("separation", 10)
+	page.add_child(kraken_col)
+	kraken_col.add_child(_section("Kraken"))
+	_kraken = _beast_card(_row(kraken_col), "kraken", "Kraken", Kraken.PRICE, Kraken.SACRIFICES)
+	(_kraken.btn as Button).tooltip_text = "Saca los tentáculos del agua y agarra a los que flotan o andan por la orilla. Rescatalos agarrándolos, o lastimalo para que los suelte."
+	(_kraken.btn as Button).pressed.connect(func():
+		if Game.kraken_owned:
+			Game.set_kraken_on(not Game.kraken_on)
+		else:
+			Game.buy_kraken()
+		_sync())
+
+## La tarjeta de un bicho que se compra y después se prende y se apaga: {btn, icon, price, status}.
+func _beast_card(row: Control, icon_name: String, title: String, price: int, sacrifice_cost: int) -> Dictionary:
+	var icon := CenterContainer.new()
+	icon.add_child(HudIcon.make(icon_name, 40))
+	var b := _card(row, icon, title, price, "Comprar", sacrifice_cost)
+	var card := b.get_parent()
+	var price_row: Control = card.get_node("Price")
+	var status := UiStyle.label("", 12, UiStyle.C_TEXT)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card.add_child(status)
+	card.move_child(status, price_row.get_index())
+	return {"btn": b, "icon": icon, "price": price_row, "status": status}
 
 ## Abre la tienda (en la pestaña tab, o en la última que se miró).
 func open(tab := -1) -> void:
@@ -227,22 +246,24 @@ func _sync() -> void:
 	_sync_unlock(_moon_btn, Game.blood_moon, Moon.PRICE, "Desbloqueada", Moon.SACRIFICES)
 	var next := Game.shark_owned.find(false)   # Se compran en orden: el primero que falta
 	for i in _sharks.size():
-		var s: Dictionary = _sharks[i]
-		var b: Button = s.btn
-		var bought := Game.shark_owned[i]
-		var on := bought and Game.shark_on[i]
-		s.price.visible = not bought
-		s.status.visible = bought
-		s.status.text = "Activo" if on else "Apagado"
-		s.status.add_theme_color_override("font_color", UiStyle.C_SHOP if on else UiStyle.C_MUTED)
-		s.icon.modulate = Color.WHITE if on or not bought else Color(1, 1, 1, 0.45)
-		if bought:
-			b.text = "Desactivar" if on else "Activar"
-			b.disabled = false
-		else:
-			# (Si matan al primero y el segundo sigue vivo, se recompra el primero)
-			b.text = "Comprar"
-			b.disabled = i != next or not Game.can_buy(Shark.PRICE, Shark.SACRIFICES)
+		# (Si matan al primero y el segundo sigue vivo, se recompra el primero)
+		_sync_beast(_sharks[i], Game.shark_owned[i], Game.shark_on[i], i == next and Game.can_buy(Shark.PRICE, Shark.SACRIFICES))
+	_sync_beast(_kraken, Game.kraken_owned, Game.kraken_on, Game.can_buy(Kraken.PRICE, Kraken.SACRIFICES))
+
+func _sync_beast(s: Dictionary, bought: bool, on: bool, buyable: bool) -> void:
+	var b: Button = s.btn
+	on = on and bought
+	s.price.visible = not bought
+	s.status.visible = bought
+	s.status.text = "Activo" if on else "Apagado"
+	s.status.add_theme_color_override("font_color", UiStyle.C_SHOP if on else UiStyle.C_MUTED)
+	s.icon.modulate = Color.WHITE if on or not bought else Color(1, 1, 1, 0.45)
+	if bought:
+		b.text = "Desactivar" if on else "Activar"
+		b.disabled = false
+	else:
+		b.text = "Comprar"
+		b.disabled = not buyable
 
 ## done: lo que dice una vez desbloqueado ("Desbloqueada" o "Desbloqueado", según el artículo).
 ## sacrifice_cost: lo que cuesta en sacrificios (las cosas malas).

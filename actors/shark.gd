@@ -670,7 +670,8 @@ func _find_prey() -> Villager:
 	var best_d := INF
 	for v in get_tree().get_nodes_in_group("villager"):
 		var villager := v as Villager
-		if villager == null or not villager.in_water or villager.flooded or villager.drowning or villager.dragging or villager.eaten:
+		if villager == null or not villager.in_water or villager.flooded or villager.drowning or villager.dragging or villager.eaten \
+				or is_instance_valid(villager.carrier):
 			continue   # (Los que flotan en la isla inundada no están en el mar)
 		# El más cerca en el piso del mar (la distancia para adelante, achatada como se ve)
 		var d := Vector2(villager.global_position.x - global_position.x, (villager.water_surface_y - _lane_y) / Sea.SQUASH).length()

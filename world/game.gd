@@ -23,6 +23,7 @@ class Events extends RefCounted:
 	signal expansion_points_changed(points: int)
 	## Se prendió o se apagó un tiburón (World lo suelta o lo saca).
 	signal shark_changed(index: int, on: bool)
+	signal kraken_changed(on: bool)
 	## Un cartel flotante en at, en la pantalla (lo muestra el HUD, ver say).
 	signal said(text: String, at: Vector2, color: Color)
 
@@ -55,6 +56,9 @@ static var blood_moon := false
 ## comprado: hay que volver a comprarlo.
 static var shark_owned: Array[bool] = []
 static var shark_on: Array[bool] = []
+## El kraken (ver Kraken): si está comprado y si está prendido.
+static var kraken_owned := false
+static var kraken_on := false
 
 ## Una partida nueva (World la arma al empezar, antes de cargar la guardada si la hay). Los estáticos
 ## sobreviven a "Menú principal", que recarga la escena, así que acá se borra todo lo de la partida
@@ -73,6 +77,8 @@ static func reset() -> void:
 	shark_owned.resize(Shark.MAX)
 	shark_on.clear()
 	shark_on.resize(Shark.MAX)
+	kraken_owned = false
+	kraken_on = false
 	Villager.ids_issued = 0
 	World.play_time = 0.0
 	Relations.clear()
@@ -228,6 +234,28 @@ static func lose_shark(index: int) -> void:
 	announce("¡Mataste al tiburón! Comprá otro en la tienda", UiStyle.C_WARN)
 	events.changed.emit()
 
+## Compra el kraken (ver Kraken): queda suelto.
+static func buy_kraken() -> bool:
+	if kraken_owned or not buy(Kraken.PRICE, Kraken.SACRIFICES):
+		return false
+	give_kraken()
+	announce("¡Hay un kraken en el fondo del mar!", UiStyle.C_KRAKEN)
+	return true
+
+## Queda comprado y suelto (también la consola de trucos).
+static func give_kraken() -> void:
+	kraken_owned = true
+	kraken_on = true
+	events.kraken_changed.emit(true)
+	events.changed.emit()
+
+static func set_kraken_on(on: bool) -> void:
+	if not kraken_owned or kraken_on == on:
+		return
+	kraken_on = on
+	events.kraken_changed.emit(on)
+	events.changed.emit()
+
 # ---- Carteles ----
 ## Un cartel flotante en at (en la pantalla): sube y se desvanece (lo muestra el HUD).
 static func say(text: String, at: Vector2, color := UiStyle.C_TEXT) -> void:
@@ -257,6 +285,8 @@ static func save_state() -> Dictionary:
 		"blood_moon": blood_moon,
 		"shark_owned": shark_owned.duplicate(),
 		"shark_on": shark_on.duplicate(),
+		"kraken_owned": kraken_owned,
+		"kraken_on": kraken_on,
 	}
 
 ## Sigue una partida guardada (después de reset; ver World._load_game).
@@ -279,6 +309,10 @@ static func load_state(d: Dictionary) -> void:
 		shark_on[i] = owned[i] and on[i]
 		if shark_on[i]:
 			events.shark_changed.emit(i, true)
+	kraken_owned = d.get("kraken_owned", false)   # (Las partidas de antes no lo tienen)
+	kraken_on = kraken_owned and d.get("kraken_on", false)
+	if kraken_on:
+		events.kraken_changed.emit(true)
 	events.expansion_points_changed.emit(expansion_points)
 	events.loaded.emit()
 	events.changed.emit()

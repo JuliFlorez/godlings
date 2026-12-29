@@ -9,6 +9,7 @@ class_name PowerBar
 
 const TAB_SIZE := 38.0
 const SLOT_SIZE := Vector2(76, 62)
+const NAME_ROOM := 70.0        # Lo que entra del nombre en una casilla
 const MAX_SLOTS := 8           # Los que se ven a la vez en una pestaña; si hay más, flechas (ver ArrowRow)
 
 var hud: HUD
@@ -258,6 +259,10 @@ func _tool_slot(parent: Control, kind: String, title: String, key: String, avail
 	var name_l := UiStyle.label(title, 11, UiStyle.C_TEXT)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(name_l)
+	# El que no entra en la casilla ("Lluvia de comida"), con la letra más chica
+	var wide := name_l.get_minimum_size().x
+	if wide > NAME_ROOM:
+		name_l.add_theme_font_size_override("font_size", floori(11.0 * NAME_ROOM / wide))
 
 	if key != "":
 		var k := UiStyle.label(key, 10, UiStyle.C_MUTED)

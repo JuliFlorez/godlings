@@ -63,11 +63,11 @@ func _ready() -> void:
 			sync())
 		_turn_buttons[smooth] = b
 
-	# Brotes de gripe, lluvias de meteoritos y terremotos que vienen solos (ver Calamities)
+	# Brotes de gripe, lluvias de meteoritos, terremotos, visitantes y eclipses que vienen solos (ver Calamities)
 	var events := _choice_row("Eventos al azar", true)
 	for on: bool in [false, true]:
 		var b := _choice(events, "Activados" if on else "Desactivados")
-		b.tooltip_text = "Cada tanto pasa algo solo: un brote de gripe, una lluvia de meteoritos o un terremoto"
+		b.tooltip_text = "Cada tanto pasa algo solo: un brote de gripe, una lluvia de meteoritos, un terremoto, visitantes o un eclipse"
 		b.pressed.connect(func():
 			Settings.set_random_events(on)
 			sync())

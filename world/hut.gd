@@ -18,6 +18,7 @@ const LIGHT_ENERGY := 0.9
 ## La obra: lo que tarda uno solo en levantarla, y dónde se paran los que la levantan (desde la base)
 const BUILD_TIME := 40.0
 const SPOTS: Array[Vector2] = [Vector2(-72, 5), Vector2(72, 5), Vector2(-64, -17), Vector2(64, -17)]
+const ROOFLESS := 0.62              # Sin techo: hasta dónde retrocede la obra (ver unroof y Decoration._paint_hut)
 const NAME_MAX := 14                # Letras del nombre del cartel
 
 ## Lo que dice el cartel (lo escribe el jugador, ver HutCard).
@@ -132,6 +133,18 @@ func builders() -> Array[Villager]:
 		if is_instance_valid(v):
 			out.append(v)
 	return out
+
+## Una ráfaga (ver Gust) le vuela la paja del techo para el lado dir: queda en obra hasta que la vuelvan a
+## techar (ver VillagerBuild). Los que viven ahí la conservan, pero mientras tanto no pueden entrar.
+func unroof(dir: float) -> void:
+	if not is_in_group("hut") or moving or built <= ROOFLESS or is_queued_for_deletion():
+		return
+	built = ROOFLESS
+	if not is_inside_tree():
+		return
+	HutDebris.blow_roof(self, dir)
+	for v in residents():
+		v.add_mood(VillagerMood.MOOD_ROOF, "El viento le voló el techo")
 
 ## Un martillazo: avanza un poco.
 func hammer() -> void:

@@ -120,6 +120,11 @@ func _draw() -> void:
 		"shark":
 			draw_colored_polygon(_pts([0.18, 0.74, 0.38, 0.1, 0.86, 0.74]), Color(0.58, 0.64, 0.74))
 			draw_line(Vector2(0.04, 0.76) * s, Vector2(0.96, 0.76) * s, UiStyle.C_DEVOTION, 2.5, true)
+		"kraken":
+			draw_set_transform(Vector2(0.5, 0.86) * s, 0.0, Vector2.ONE * s / 118.0)   # (Sus medidas son las del mar)
+			Kraken.paint(self, Vector2.ZERO, 1.0, 0.6, 1.0)
+			draw_set_transform(Vector2.ZERO)
+			draw_line(Vector2(0.0, 0.9) * s, Vector2(1.0, 0.9) * s, UiStyle.C_DEVOTION, 2.5, true)
 		"blood_moon":
 			draw_circle(c, s * 0.48, Color(1.0, 0.2, 0.15, 0.25), true, -1.0, true)
 			draw_circle(c, s * 0.4, Color(0.74, 0.17, 0.14), true, -1.0, true)
@@ -173,6 +178,14 @@ func _draw() -> void:
 					var y := 0.14 + i * 0.16
 					var d := 0.1 if x < 0.5 else -0.1
 					draw_polyline(_pts([x, y, x + d, y + 0.06, x, y + 0.12]), Color(1.0, 0.9, 0.7), maxf(1.5, s * 0.07), true)
+		"wave":
+			# Una ola que rompe, con su espuma
+			var crest := _pts([0.02, 0.92, 0.08, 0.6, 0.24, 0.3, 0.48, 0.14, 0.74, 0.18, 0.9, 0.36, 0.88, 0.52, 0.76, 0.42, 0.62, 0.42, 0.56, 0.58, 0.66, 0.76, 0.98, 0.92])
+			draw_colored_polygon(crest, UiStyle.C_WAVE)
+			draw_polyline(crest.slice(1, 8), Color.WHITE, maxf(2.0, s * 0.09), true)
+			draw_circle(Vector2(0.88, 0.5) * s, s * 0.07, Color.WHITE, true, -1.0, true)
+		"gust":
+			Gust.paint_swirl(self, c + Vector2(-0.04, 0.02) * s, s / 46.0, 1.0, UiStyle.C_GUST, maxf(2.0, s * 0.08))
 		"plague":
 			# Calavera en una nube verde
 			var green := UiStyle.C_PLAGUE
@@ -221,6 +234,12 @@ func _draw() -> void:
 			Charm.paint_icon(self, CHARM_ICONS[kind], s)
 		"resurrect", "shield", "vaccine":
 			Miracle.paint_icon(self, MIRACLE_ICONS[kind], s)
+		"foodrain":
+			Fruit.paint(self, Vector2(0.28, 0.3) * s, s / 34.0, Fruit.Sort.BANANA)
+			Fruit.paint(self, Vector2(0.72, 0.36) * s, s / 34.0, Fruit.Sort.MANGO)
+			Fruit.paint(self, Vector2(0.46, 0.76) * s, s / 34.0, Fruit.Sort.PINEAPPLE)
+			for x: float in [0.14, 0.5, 0.88]:
+				draw_line(Vector2(x, 0.02) * s, Vector2(x, 0.16) * s, Color(1.0, 0.9, 0.55, 0.8), 1.8, true)
 		"feed":
 			Manna.paint_bread(self, c + Vector2(0, 0.04) * s, s / 24.0)
 		"edit":

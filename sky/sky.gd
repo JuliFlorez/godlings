@@ -8,7 +8,8 @@ extends CanvasLayer
 ## El color del cielo, el de las nubes y el tinte del mundo dependen de qué tan bajo está el sol.
 ## Con la Luna de Sangre en el cielo todo se tiñe de rojo, y cuanto más se la
 ## alimenta, más rojo. Cada rayo ilumina todo un instante (ver flash). Con el diluvio
-## (ver storm) se pone gris y oscuro, y las nubes tapan al sol y a la luna.
+## (ver storm) se pone gris y oscuro, y las nubes tapan al sol y a la luna. Y a veces hay un
+## eclipse (ver start_eclipse): la luna pasa por delante del sol y se hace de noche un ratito.
 ## Con la cámara en el cielo (menú de inicio, ver lift) se ve el colchón de nubes de allá
 ## arriba (CloudBank) y el cielo de arriba es más oscuro.
 
@@ -31,6 +32,13 @@ const HIGH_DARK := 0.5
 const C_STORM_SKY := Color(0.33, 0.38, 0.45)
 const C_STORM_TINT := Color(0.62, 0.66, 0.74)   # Multiplica el tinte de ahora (de día y de noche)
 const STORM_HIDE := 0.8          # Cuánto tapan las nubes de tormenta al sol y a la luna
+## El eclipse: un disco negro cruza el sol de costado; en el medio lo tapa entero un rato.
+const ECLIPSE_CROSS := 6.0       # Lo que tarda en taparlo (y en destaparlo)...
+const ECLIPSE_HOLD := 7.0        # ...y lo que queda tapado
+const ECLIPSE_R := 45.0          # El tamaño del disco
+const ECLIPSE_HOURS := Vector2(0.08, 0.62)   # Entre qué horas del día puede pasar (ver phase)
+const C_ECLIPSE_SKY := Color(0.06, 0.06, 0.17)
+const C_ECLIPSE_TINT := Color(0.42, 0.42, 0.62)
 ## El día y la noche solos
 const DAY_LENGTH := 240.0        # Segundos de día (de que sale el sol a que se pone)...
 const NIGHT_LENGTH := 120.0      # ...y de noche
@@ -65,6 +73,9 @@ var _drift := Vector2.ZERO   # Lo soltaste fuera de su camino: lo que se corrió
 ## Cuánto llueve (lo pone Storm): 0 despejado, 1 tormenta cerrada.
 var storm := 0.0
 var bank: CloudBank
+## Cuánto oscurece el eclipse: 0 nada, 1 el sol tapado entero.
+var eclipse := 0.0
+var _eclipse_t := -1.0   # Segundos desde que empezó (-1: no hay)
 ## Cuánto subió la cámara (ver World.lift). Lo lejano se mueve menos: el sol, la luna y
 ## las estrellas nada; las nubes y las gaviotas menos que la isla; el colchón de nubes,
 ## igual que la isla.
@@ -133,6 +144,11 @@ func _ready() -> void:
 	high.paint = _paint_high
 	add_child(high)
 	move_child(high, background.get_index() + 1)
+	# El disco del eclipse, justo delante del sol
+	var disc := Painter.new()
+	disc.paint = _paint_eclipse
+	add_child(disc)
+	move_child(disc, sun.get_index() + 1)
 	# El arcoíris de después del diluvio: detrás de las nubes
 	var rainbow := Rainbow.new()
 	rainbow.sky = self
@@ -211,6 +227,35 @@ func _skip(secs: float) -> void:
 	if running and secs > 0.0:
 		_skipped += secs / FULL_DAY
 
+## Puede haber un eclipse ahora: de día, con el sol alto y a la vista.
+func can_eclipse() -> bool:
+	return _eclipse_t < 0.0 and not is_night and sun.visible and sun.is_up and not sun.creepy and storm < 0.1 \
+			and phase() >= ECLIPSE_HOURS.x and phase() <= ECLIPSE_HOURS.y and sun.height_t() < 0.3
+
+## La luna empieza a tapar el sol (un evento al azar, ver Calamities). Si bajás el sol, se termina.
+func start_eclipse() -> void:
+	_eclipse_t = 0.0
+
+## Está pasando un eclipse.
+func eclipsing() -> bool:
+	return _eclipse_t >= 0.0
+
+## Qué tan corrido está el disco del centro del sol, en radios: de 2.2 (de un lado) a 0 y a -2.2.
+static func eclipse_offset(t: float) -> float:
+	if t < ECLIPSE_CROSS:
+		return 2.2 * (1.0 - t / ECLIPSE_CROSS)
+	return -2.2 * maxf(0.0, t - ECLIPSE_CROSS - ECLIPSE_HOLD) / ECLIPSE_CROSS
+
+func _update_eclipse(dt: float) -> void:
+	eclipse = 0.0
+	if _eclipse_t < 0.0:
+		return
+	_eclipse_t += dt
+	if _eclipse_t >= ECLIPSE_CROSS * 2.0 + ECLIPSE_HOLD or is_night or not sun.visible:
+		_eclipse_t = -1.0
+		return
+	eclipse = (1.0 - smoothstep(0.0, 1.1, absf(eclipse_offset(_eclipse_t)))) * (1.0 - smoothstep(0.35, 0.8, sun.height_t()))
+
 ## Un rayo ilumina el cielo y la isla (también de noche). amount: 0..1.
 func flash(amount: float) -> void:
 	_flash = maxf(_flash, amount)
@@ -221,6 +266,7 @@ func _process(dt: float) -> void:
 	if running:
 		_advance(dt)
 	_flash = move_toward(_flash, 0.0, FLASH_FADE * dt)
+	_update_eclipse(dt)
 	# Si el sol no está en el cielo, es de noche
 	night = sun.height_t() if sun.visible else 1.0
 
@@ -232,19 +278,38 @@ func _process(dt: float) -> void:
 	_level = move_toward(_level, moon.feed_t(), LEVEL_FADE * dt)
 
 	var storm_sky := C_STORM_SKY.darkened(night * 0.7)
-	background.color = _sky.sample(night).lerp(_blood_sky.sample(_level), _blood).lerp(storm_sky, storm * 0.8) \
-			.lerp(C_FLASH_SKY, _flash * 0.65)
+	background.color = _sky.sample(night).lerp(_blood_sky.sample(_level), _blood).lerp(C_ECLIPSE_SKY, eclipse * 0.9) \
+			.lerp(storm_sky, storm * 0.8).lerp(C_FLASH_SKY, _flash * 0.65)
 	var star_red := 1.0 - 0.6 * _blood
-	stars.modulate = Color(1.0, star_red, star_red, smoothstep(0.65, 1.0, night) * (1.0 - storm))
+	stars.modulate = Color(1.0, star_red, star_red, maxf(smoothstep(0.65, 1.0, night), eclipse * 0.9) * (1.0 - storm))
 	# Con la tormenta el sol y la luna casi no se ven, detrás de las nubes
 	var behind := Color(1.0, 1.0, 1.0, 1.0 - STORM_HIDE * storm)
 	sun.modulate = behind
 	moon.modulate = behind
-	clouds.set_light(night, _blood, _flash, background.color, storm)
+	clouds.set_light(maxf(night, eclipse * 0.85), _blood, _flash, background.color, storm)
 	bank.set_light(night, _blood, _flash, background.color)
 	if night_tint:
-		var tint := _tint.sample(night).lerp(_blood_tint.sample(_level), _blood)
+		var tint := _tint.sample(night).lerp(_blood_tint.sample(_level), _blood).lerp(C_ECLIPSE_TINT, eclipse)
 		night_tint.color = tint.lerp(tint * C_STORM_TINT, storm).lerp(Color.WHITE, _flash)
+
+## El disco negro que tapa al sol, con la corona alrededor cuando lo tapa entero.
+func _paint_eclipse(ci: CanvasItem) -> void:
+	if _eclipse_t < 0.0:
+		return
+	var off := eclipse_offset(_eclipse_t)
+	var at := sun.position + Vector2(off, off * -0.25) * ECLIPSE_R
+	var show := sun.modulate.a * (1.0 - smoothstep(1.5, 2.2, absf(off))) * (1.0 - smoothstep(0.35, 0.8, sun.height_t()))
+	var glow := smoothstep(0.85, 1.0, eclipse)
+	if glow > 0.0:
+		for i in 5:
+			ci.draw_circle(at, ECLIPSE_R + 4.0 + i * 7.0, Color(1.0, 0.93, 0.8, 0.13 * glow), true, -1.0, true)
+		for i in 18:   # Los rayos de la corona
+			var d := Vector2.from_angle(TAU * i / 18.0 + World.anim_time * 0.05)
+			var reach := ECLIPSE_R + 15.0 + 13.0 * absf(sin(i * 2.4 + World.anim_time * 0.8))
+			ci.draw_line(at + d * ECLIPSE_R * 0.95, at + d * reach, Color(1.0, 0.96, 0.86, 0.5 * glow), 2.5, true)
+	ci.draw_circle(at, ECLIPSE_R, Color(0.03, 0.03, 0.08).lerp(background.color.darkened(0.35), 1.0 - eclipse) * Color(1, 1, 1, show), true, -1.0, true)
+	if glow > 0.0:
+		ci.draw_arc(at, ECLIPSE_R, 0.0, TAU, 48, Color(1.0, 0.98, 0.9, glow), 2.5, true)
 
 ## Cielo de altura: degradé del color del cielo, más oscuro arriba, a transparente abajo.
 func _paint_high(ci: CanvasItem) -> void:

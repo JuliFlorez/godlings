@@ -43,7 +43,8 @@ func _ready() -> void:
 	_front.position = Vector2(0, BACK + 2.0)
 	_front.draw.connect(_draw_front)
 	add_child(_front)
-	spot = dock.mooring()
+	if dock:   # (La de los visitantes no tiene: ver VisitorBoat)
+		spot = dock.mooring()
 	_place()
 	modulate.a = 0.0
 
@@ -66,6 +67,14 @@ func leave() -> void:
 ## Donde va sentado el que rema (su centro), con lo que se hamaca.
 func seat() -> Vector2:
 	return spot + Vector2(0, _bob()) + Vector2(0, SEAT).rotated(rotation)
+
+## Donde va v (ver VisitorBoat, que lleva a varios).
+func seat_of(_v: Villager) -> Vector2:
+	return seat()
+
+## El largo del dibujo, veces una canoa común (ídem).
+func _length() -> float:
+	return 1.0
 
 ## Va hacia to. true si llegó.
 func move_to(to: Vector2, speed: float, dt: float) -> bool:
@@ -94,6 +103,10 @@ func ram(side: float) -> bool:
 		rower.overboard()
 	capsize()
 	return true
+
+## La hamaca (una ráfaga, ver Gust).
+func rock(amount: float) -> void:
+	_tilt_v += amount
 
 ## Se da vuelta: se hunde, y al rato el muelle tiene otra.
 func capsize() -> void:
@@ -150,16 +163,19 @@ func _draw() -> void:
 	if state == State.SUNK:
 		return
 	var at := Vector2(0, BACK + _bob()).rotated(-rotation)
-	paint_back(self, at)
+	draw_set_transform(at, 0.0, Vector2(_length(), 1.0))
+	paint_back(self, Vector2.ZERO)
+	draw_set_transform(Vector2.ZERO)
 	for i in haul:   # Lo que pescó, asomando
 		Fish.paint(self, at + Vector2(-24.0 + i * 7.0, -11.0), 0.8, -1.1 - i * 0.2, 0.0)
 
 func _draw_front() -> void:
 	var at := (Vector2(0, BACK + _bob()).rotated(-rotation)) - _front.position
+	_front.draw_set_transform(at, 0.0, Vector2(_length(), 1.0))
 	if state == State.SUNK:
-		paint_flipped(_front, at + Vector2(0, _sunk * 2.0))
+		paint_flipped(_front, Vector2(0, _sunk * 2.0))
 	else:
-		paint_front(_front, at)
+		paint_front(_front, Vector2.ZERO)
 
 # ---- El dibujo (el origen, en la línea del agua) ----
 ## La borda de arriba, de punta a punta.

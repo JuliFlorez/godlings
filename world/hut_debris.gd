@@ -84,6 +84,24 @@ static func burst(h: Hut, from: Vector2, force: float, burnt := 0.0) -> void:
 	dust(parent, base, Decoration.hut_straw(h.variant), 26, 260.0)
 	dust(parent, base, Color(0.93, 0.83, 0.6, 0.8), 20, 160.0)   # Arena
 
+## Le vuela el techo a la choza h, para el lado dir (ver Hut.unroof): las matas de paja, las hojas y los
+## huesos de la punta.
+static func blow_roof(h: Hut, dir: float) -> void:
+	var pieces: Array[HutDebris] = []
+	var eave := Decoration.HUT_EAVE
+	for i in STRAW_TUFTS + 6:
+		var u := randf()
+		var half := eave.x * (1.0 - u) * 0.9
+		pieces.append(_piece(Kind.STRAW, Vector2(randf_range(-half, half), lerpf(eave.y, Decoration.HUT_TOP + 6.0, u)),
+				Vector2(randf_range(9.0, 13.0), randf_range(6.0, 9.0)), Decoration.hut_straw(h.variant).darkened(randf_range(0.0, 0.1))))
+	for i in Decoration.HUT_LEAVES.size():
+		var l := Decoration.HUT_LEAVES[i]
+		pieces.append(_piece(Kind.LEAF, Vector2(l.x, l.y), Vector2.ZERO, Decoration.leaf_color(i)))
+	for i in 2:
+		pieces.append(_piece(Kind.BONE, Decoration.HUT_CROSS, Vector2.ZERO, Color.WHITE))
+	_throw(h, pieces, h.door() + Vector2(-dir * 130.0, -50.0), 360.0, 0.0, Decoration.HUT_SCALE)
+	dust(h.get_parent(), h.door() + Vector2(0, -50), Decoration.hut_straw(h.variant), 24, 220.0)
+
 ## Rompe la estatua s: los cascotes del pedestal y del cuerpo, los rayos y la cabeza, entera.
 static func burst_statue(s: Statue, from: Vector2, force: float, burnt := 0.0) -> void:
 	var pieces: Array[HutDebris] = []

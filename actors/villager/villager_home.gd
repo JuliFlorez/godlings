@@ -35,7 +35,7 @@ func has_home() -> bool:
 	return is_instance_valid(home) and home.is_in_group("hut") and not home.is_queued_for_deletion()
 
 func can_go_home() -> bool:
-	return has_home() and not going_home and v.is_idle() and not v.on_fire and v.food == null \
+	return has_home() and home.done() and not going_home and v.is_idle() and not v.on_fire and v.food == null \
 			and v.chat_with == null and v._flee <= 0.0 and v._scram <= 0.0 and v.pose == VillagerFaith.Pose.NONE \
 			and v.hunger < VillagerHunger.HUNGRY_AT and not home.moving and not v.is_zombie() \
 			and not v._camp.busy() and not v.working()
@@ -105,7 +105,7 @@ func seek_home(dt: float) -> void:
 
 ## Camina hasta la puerta de su choza y entra. false si ya no va.
 func walk_home(dt: float) -> bool:
-	if not has_home() or not v.is_idle() or home.moving:
+	if not has_home() or not home.done() or not v.is_idle() or home.moving:
 		going_home = false
 		return false
 	_home_t += dt
@@ -143,6 +143,9 @@ func inside_ai(dt: float) -> void:
 	if not has_home():
 		leave_home()
 		home = null
+		return
+	if not home.done():
+		leave_home()   # Le volaron el techo (ver Hut.unroof): afuera, hasta que la arreglen
 		return
 	v.global_position = _door_spot()   # Si mueven la choza, va con ella
 	_inside_t -= dt
