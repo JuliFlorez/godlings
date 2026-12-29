@@ -81,6 +81,7 @@ const GOURD_ARM := 0.12
 const GOURD_POUR := 0.95
 # Construyendo (ver VillagerBuild): cómo lleva el palo yendo para la obra
 const POLE_CARRY := -0.35
+const ROW_DROP := 40.0         # Remando, sentado en la canoa (ver VillagerCanoe)
 const SPLASH_HOP := 38.0      # Chapoteando: saltos (uno cada VillagerPlay.SPLASH_EVERY)
 
 var r: VillagerRig
@@ -126,6 +127,9 @@ var _gourd: Gourd
 var _gourd_on := 0.0           # 0 no la tiene .. 1 en la mano
 var _spear_on := 0.0           # 0 no la tiene .. 1 en la mano
 var _want_behind := false
+var _paddle_angle := 0.75
+var _paddle: Paddle
+var _paddle_on := 0.0          # 0 no lo tiene .. 1 en la mano
 
 func _init(rig: VillagerRig) -> void:
 	r = rig
@@ -281,6 +285,8 @@ func _pose(i: VillagerIdle) -> void:
 			_hammer(i)
 		VillagerIdle.Act.SPIT:
 			_spit(i.t)
+		VillagerIdle.Act.ROW:
+			_row()
 
 ## Se sienta en la arena: se agacha un poco, se deja caer (rebota apenas) y se queda sentado
 ## con las piernas abiertas, cambiando cada tanto de las manos en el regazo a los brazos sueltos,
@@ -549,10 +555,11 @@ func _mourn(i: VillagerIdle) -> void:
 ## cada VillagerFish.CYCLE segundos tira un lanzazo (la levanta un poco, la clava con todo el cuerpo
 ## y la saca despacio). Si saca un pez, lo levanta bien alto con los dos brazos, contento.
 func _fish(i: VillagerIdle) -> void:
-	var f: VillagerFish = r.villager._fish
+	var on_boat := r.villager.boat != null   # (En la canoa, lo que sacó lo sabe VillagerCanoe)
+	var caught: bool = r.villager._canoe.caught if on_boat else r.villager._fish.caught
 	_arm_k = ARM_K
-	if f.caught:
-		var c := f.caught_t
+	if caught:
+		var c: float = r.villager._canoe.caught_t if on_boat else r.villager._fish.caught_t
 		_arm_r = _k(c, [Vector2(0.0, 0.9), Vector2(0.35, -0.55), Vector2(1.3, -0.5)])
 		_arm_l = _k(c, [Vector2(0.0, 0.95), Vector2(0.4, -0.4), Vector2(1.3, -0.35)])
 		_spear_angle = _k(c, [Vector2(0.0, SPEAR_STAB), Vector2(0.35, SPEAR_SHOW)])
@@ -723,12 +730,43 @@ func _spit(t: float) -> void:
 	_mouth = _k(t, [Vector2(at - 0.1, 0.0), Vector2(at, 0.6), Vector2(at + 0.2, 0.0)])
 	_smile = -0.8
 
-## Lo que lleva en la mano: la lanza, la calabaza o la maza. Va después de la simulación (ver
+## Rema (ver VillagerCanoe): sentado, estira los dos brazos para adelante, mete el remo y tira para
+## atrás con todo el cuerpo; después lo saca y vuelve. Si se escapa del tiburón, con la boca abierta.
+func _row() -> void:
+	var c: VillagerCanoe = r.villager._canoe
+	var s := c.stroke
+	_arm_k = ARM_K
+	_rise = -ROW_DROP
+	_sit = 1.0
+	_lean = _k(s, [Vector2(0.0, 0.14), Vector2(0.55, -0.08), Vector2(1.0, 0.14)])
+	_arm_r = _k(s, [Vector2(0.0, 0.35), Vector2(0.55, 1.05), Vector2(0.8, 0.5), Vector2(1.0, 0.35)])
+	_arm_l = _k(s, [Vector2(0.0, 1.0), Vector2(0.55, 1.45), Vector2(1.0, 1.0)])
+	_paddle_angle = _k(s, [Vector2(0.0, 0.5), Vector2(0.55, 1.15), Vector2(0.8, 0.6), Vector2(1.0, 0.5)])
+	if c.fleeing:
+		_mouth = 0.4
+		_smile = -0.8
+
+## Lo que lleva en la mano: la lanza, la calabaza, la maza o el remo. Va después de la simulación (ver
 ## VillagerRig._process), con la mano ya en su lugar.
 func tools(dt: float) -> void:
 	spear(dt)
 	gourd(dt)
 	mallet(dt)
+	paddle(dt)
+
+## El remo (ver Paddle), mientras rema.
+func paddle(dt: float) -> void:
+	var v := r.villager
+	var want := v.boat != null and v._canoe.rowing() and not v.dead
+	_paddle_on = move_toward(_paddle_on, 1.0 if want else 0.0, SPEAR_SHOW_SPEED * dt)
+	if _paddle_on <= 0.0:
+		if _paddle:
+			_paddle.visible = false
+		return
+	if _paddle == null:
+		_paddle = Paddle.new()
+		r.hip.add_child(_paddle)
+	_in_hand(_paddle, _paddle_angle if _act == VillagerIdle.Act.ROW else 0.75, 0.0, _paddle_on)
 
 ## La maza (o el palo, yendo para la obra) del que construye (ver Mallet).
 func mallet(dt: float) -> void:
@@ -768,7 +806,8 @@ func gourd(dt: float) -> void:
 func spear(dt: float) -> void:
 	var v := r.villager
 	var fishing := _act == VillagerIdle.Act.FISH and w > 0.0
-	var want := (v._fish.busy() or fishing) and v.is_idle() and not v.dead
+	var aboard := v.boat != null
+	var want := (v._fish.busy() or v._canoe.has_spear() or (fishing and not aboard)) and (v.is_idle() or aboard) and not v.dead
 	_spear_on = move_toward(_spear_on, 1.0 if want else 0.0, SPEAR_SHOW_SPEED * dt)
 	if _spear_on <= 0.0:
 		if _spear:
@@ -780,7 +819,7 @@ func spear(dt: float) -> void:
 	var k := smoothstep(0.0, 1.0, w) if _act == VillagerIdle.Act.FISH else 0.0
 	var angle := lerp_angle(SPEAR_CARRY, _spear_angle, k)
 	_in_hand(_spear, angle, _spear_thrust * k, _spear_on)
-	_spear.fish = v._fish.caught
+	_spear.fish = v._fish.caught or v._canoe.shows_fish()
 
 ## Pone item en la mano de adelante, girado angle y corrido push a lo largo (px de la imagen); show:
 ## 0 no se ve .. 1 entero. Se calcula en el espacio del rig, donde +x es para adelante.

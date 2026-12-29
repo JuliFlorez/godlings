@@ -1,6 +1,7 @@
 extends Node2D
 class_name Shark
-## Tiburón: patrulla el agua (solo asoma la aleta) y se come a los aldeanos que están flotando.
+## Tiburón: patrulla el agua (solo asoma la aleta) y se come a los aldeanos que están flotando. A los
+## que salen a pescar en la canoa los persigue y la embiste hasta darla vuelta (ver Canoe.ram).
 ## Arranca apagado: se compran en la tienda (hasta MAX) y se pueden apagar y prender.
 ## Se lo puede agarrar de la aleta y sacar del agua: cuelga y se sacude, se lo puede tirar
 ## y, si cae en la isla, va saltando con la boca abierta (y se come a los aldeanos que alcanza)
@@ -113,6 +114,12 @@ var water_rect := Rect2(0, 570, 1150, 76)
 var _lane_y := 570.0
 const LANE_RETURN := 25.0        # px/s hacia la orilla, patrullando
 const LANE_HUNT := 0.7           # Veces hunt_speed, yendo para adelante o para atrás cazando
+# Las canoas (ver Canoe): las ve desde lejos y las embiste, hasta que las da vuelta
+const CANOE_SIGHT := 320.0
+const CANOE_SPEED := 150.0
+const RAM_REACH := 34.0
+const RAM_COOL := 1.6            # Entre un golpe y el otro
+const SPILL_COOL := 4.0          # La dio vuelta: lo que tarda en ir por el que se cayó (para salvarlo)
 const BITE_DEPTH := 12.0         # Además de bite_range de costado, así de cerca en distancia
 var dir := 1.0
 var _t := 0.0
@@ -381,6 +388,18 @@ func _swim(dt: float) -> void:
 		lane_speed = hunt_speed * LANE_HUNT
 		if absf(dx) < bite_range and absf(goal_y - _lane_y) < BITE_DEPTH:
 			_bite(prey)
+	elif active and _cooldown <= 0.0:
+		var canoe := _find_canoe()
+		if canoe:
+			var dx := canoe.spot.x - global_position.x
+			if absf(dx) > 2.0:
+				dir = signf(dx)
+			speed = CANOE_SPEED * clampf(absf(dx) / 40.0, 0.1, 1.0)
+			goal_y = canoe.spot.y
+			lane_speed = CANOE_SPEED * LANE_HUNT
+			if absf(dx) < RAM_REACH and absf(goal_y - _lane_y) < BITE_DEPTH:
+				_cooldown = SPILL_COOL if canoe.ram(dir) else RAM_COOL
+				_duck_under()
 	_lane_y = move_toward(_lane_y, goal_y, lane_speed * dt)
 
 	global_position.x += dir * speed * dt
@@ -660,9 +679,24 @@ func _find_prey() -> Villager:
 			best = villager
 	return best
 
+## La canoa con alguien que tenga más cerca, si la ve.
+func _find_canoe() -> Canoe:
+	var best: Canoe = null
+	var best_d := CANOE_SIGHT
+	for c: Canoe in get_tree().get_nodes_in_group("canoe"):
+		var d := Vector2(c.spot.x - global_position.x, (c.spot.y - _lane_y) / Sea.SQUASH).length()
+		if c.at_sea() and d < best_d:
+			best_d = d
+			best = c
+	return best
+
 func _bite(prey: Villager) -> void:
 	prey.get_eaten()
 	_cooldown = bite_cooldown
+	_duck_under()
+
+## Se sumerge un momento.
+func _duck_under() -> void:
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()

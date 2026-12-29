@@ -95,7 +95,7 @@ func _setup() -> void:
 		Game.add_offerings(5000)
 		Game.add_sacrifices(50)
 		var first_hut := true
-		for kind: String in ["hut", "hut", "hut", "torch", "campfire", "garden", "statue", "berries", "palm", "altar"]:
+		for kind: String in ["hut", "hut", "hut", "torch", "campfire", "garden", "dock", "statue", "berries", "palm", "altar"]:
 			var d := Decoration.make(kind)
 			_world.props.add_child(d)
 			d.global_position = _world._island_point()

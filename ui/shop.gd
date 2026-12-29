@@ -353,6 +353,7 @@ func _card(parent: Control, preview: Control, title: String, price: int, action:
 
 ## Vista previa de una decoración, con su mismo dibujo.
 class DecorPreview extends Control:
+	const DOCK_AT := Vector2(20, 14)   # (El muelle se dibuja de la orilla para abajo, con la canoa al costado)
 	var kind := ""
 
 	func _process(_dt: float) -> void:
@@ -362,4 +363,4 @@ class DecorPreview extends Control:
 	func _draw() -> void:
 		var s: float = Decoration.KINDS[kind].icon_scale
 		Decoration.paint(self, kind, 0.5, World.anim_time, Decoration.ALL_FRUIT, 1.0, "",
-				Vector2(size.x * 0.5, size.y - 6.0), s)
+				Vector2(size.x * 0.5, size.y - 6.0) if kind != "dock" else DOCK_AT, s)

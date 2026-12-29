@@ -162,7 +162,7 @@ func _jolt(k: float) -> void:
 	var side := 1.0 if randf() < 0.5 else -1.0   # Todos para el mismo lado: es el piso el que se mueve
 	for node in get_tree().get_nodes_in_group("villager"):
 		var v := node as Villager
-		if v == null or v.inside or v.dragging or v.falling or v.in_water or v.eaten or v.tornado or v.altar \
+		if v == null or v.inside or v.dragging or v.falling or v.in_water or v.eaten or v.tornado or v.altar or v.boat \
 				or v.is_frozen() or randf() > JOLT_CHANCE:
 			continue
 		var push := Vector2(side, randf_range(-0.5, 0.5)).normalized() * randf_range(JOLT.x, JOLT.y) * k

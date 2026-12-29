@@ -72,7 +72,7 @@ func _process(_dt: float) -> void:
 		if not _editing():
 			_cancel_move()   # Salió del modo editar isla con una en la mano: vuelve a su lugar
 			return
-		_moving.global_position = get_global_mouse_position() - _grab_offset
+		_moving.global_position = _moving.snap(get_global_mouse_position() - _grab_offset, island_poly)
 		_moving.valid = _can_place(_moving.global_position, _moving)
 	elif _held_nut:
 		# El coco se suelta solo (escucha el click); acá solo se nota que ya no está en la mano
@@ -86,15 +86,15 @@ func _process(_dt: float) -> void:
 
 func _update_ghost() -> void:
 	var base := get_global_mouse_position()
-	_ghost.global_position = base - Vector2(0, Decoration.LIFT)
-	_ghost.valid = _can_place(_ghost.global_position)
+	_ghost.global_position = _ghost.snap(base - Vector2(0, Decoration.LIFT), island_poly)
+	_ghost.valid = _can_place(_ghost.global_position, _ghost)
 
-## Mismo criterio que los aldeanos: el origen tiene que caer dentro de la isla.
-func _can_place(p: Vector2, ignore: Decoration = null) -> bool:
+## Mismo criterio que los aldeanos: el origen tiene que caer dentro de la isla. deco: la que se pone.
+func _can_place(p: Vector2, deco: Decoration) -> bool:
 	if island_poly.size() == 0 or not Geometry2D.is_point_in_polygon(p, island_poly):
 		return false
 	for c in props.get_children():
-		if c is Decoration and c != ignore and c.global_position.distance_to(p) < MIN_GAP:
+		if c is Decoration and c != deco and c.global_position.distance_to(p) < deco.gap_to(c):
 			return false
 	return true
 
@@ -121,7 +121,7 @@ func _input(event: InputEvent) -> void:
 func _place() -> void:
 	var pos := _ghost.global_position
 	var screen := get_viewport().get_canvas_transform() * pos
-	if not _can_place(pos):
+	if not _can_place(pos, _ghost):
 		Game.say("Solo sobre la isla", screen, UiStyle.C_WARN)
 		return
 	var price := Decoration.price_of(kind)
@@ -297,6 +297,7 @@ func _remove(d: Decoration) -> void:
 	d.remove_from_group("garden")   # Los que la trabajaban la dejan (ver VillagerFarm)
 	d.remove_from_group("hut")   # Los que vivían ahí se quedan sin casa (ver VillagerHome.has_home)
 	d.remove_from_group("campfire")   # Los que estaban en la ronda se van (ver VillagerCamp)
+	d.remove_from_group("dock")   # La canoa se va con él (ver Canoe); el que está pescando vuelve igual
 	d.remove_from_group("statue")   # Ya no hace efecto (ver Statue)
 	d.remove_from_group("breakable")
 	d.remove_from_group("altar")   # Si estaban sacrificando a alguien, se salva (ver Altar)

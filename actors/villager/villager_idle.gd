@@ -18,7 +18,7 @@ class_name VillagerIdle
 ## Es una parte del aldeano (Villager la crea en _init): v es él. No se guarda.
 
 enum Act { NONE, SIT, SULK, STRETCH, YAWN, SCRATCH, GAZE, WAVE, DANCE, CHEER, DUCK, FISH, MOURN,
-		TAG_IT, TAG_RUN, BUILD, SPLASH, WATER, PICK, HAMMER, SPIT }
+		TAG_IT, TAG_RUN, BUILD, SPLASH, WATER, PICK, HAMMER, SPIT, ROW }
 
 ## Lo que dura cada uno (los que se repiten, entre x e y segundos), sin contar lo que tarda en
 ## terminar (OUTRO: levantarse, bajar los brazos).
@@ -35,6 +35,7 @@ const TIME := {
 	Act.WATER: Vector2(2.0, 2.0), Act.PICK: Vector2(1.3, 1.3),   # (Los de la huerta, lo que diga VillagerFarm)
 	Act.HAMMER: Vector2(5.0, 5.0),   # (Hasta que se termine la obra: ver VillagerBuild)
 	Act.SPIT: Vector2(1.5, 1.5),   # (Un hereje, a tu estatua: ver VillagerStatue)
+	Act.ROW: Vector2(5.0, 5.0),   # (Hasta que llegue: ver VillagerCanoe)
 }
 const OUTRO := { Act.SIT: 0.6, Act.SULK: 0.7, Act.GAZE: 0.45, Act.DANCE: 0.4, Act.MOURN: 1.3,
 		Act.BUILD: 0.5, Act.SPLASH: 0.3 }
@@ -93,6 +94,8 @@ func start() -> void:
 		return   # Se pone a jugar (los chicos)
 	if v._statue.try_start():
 		return   # Va a rezarle a tu estatua, o a escupirla
+	if v._canoe.try_start():
+		return   # Sale a pescar en la canoa
 	if v._farm.try_start():
 		return   # Se pone a trabajar en la huerta
 	if v._fish.try_fish_for_fire():
@@ -283,9 +286,9 @@ func update(dt: float) -> void:
 		else:
 			_done()
 
-## Tranquilo en la isla, sin nada mejor que hacer.
+## Tranquilo en la isla (o en la canoa), sin nada mejor que hacer.
 func _free() -> bool:
-	return v.is_idle() and v.chat_with == null and v.food == null and not v.going_home and not v.on_fire \
+	return (v.is_idle() or v.body() == Villager.Body.ABOARD) and v.chat_with == null and v.food == null and not v.going_home and not v.on_fire \
 			and not v.is_scared() and v._flee <= 0.0 and v._scram <= 0.0 and v.pose == VillagerFaith.Pose.NONE \
 			and not v.is_zombie() and not v.is_fighting() and v.zap_state == VillagerBurn.Zap.NONE and v.rig != null
 

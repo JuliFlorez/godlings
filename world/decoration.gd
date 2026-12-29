@@ -1,9 +1,9 @@
 extends Node2D
 class_name Decoration
-## Decoración de la isla (palmera, arbusto de bayas, huerta, flores, roca, antorcha, fogata, choza, estatua del dios, altar de
+## Decoración de la isla (palmera, arbusto de bayas, huerta, flores, roca, antorcha, fogata, choza, muelle, estatua del dios, altar de
 ## sacrificios), dibujada por código; se crean con make (la choza es una Hut, con lo suyo: los que
 ## viven ahí, los nacimientos, el cartel y romperse; y la fogata, una Campfire: la ronda de noche y
-## los peces que se cocinan; y la huerta, una Garden: el maíz y el canasto; y la estatua, una Statue). En el altar se sacrifican aldeanos (ver
+## los peces que se cocinan; y la huerta, una Garden: el maíz y el canasto; y la estatua, una Statue; y el muelle, un Dock). En el altar se sacrifican aldeanos (ver
 ## Altar). De noche las antorchas iluminan la isla alrededor (PointLight2D); la lluvia del diluvio
 ## las apaga hasta que para (ver Storm). Las palmeras y los arbustos se mecen con el viento (ver
 ## Wind). A las palmeras les crecen cocos y
@@ -24,6 +24,7 @@ const KINDS := {
 	"torch": {"name": "Antorcha", "price": 12, "icon_scale": 0.62},
 	"campfire": {"name": "Fogata", "price": 45, "icon_scale": 0.85},
 	"hut": {"name": "Choza", "price": 40, "icon_scale": 0.46},
+	"dock": {"name": "Muelle y canoa", "price": 110, "icon_scale": 0.62},
 	"statue": {"name": "Estatua del dios", "price": 90, "icon_scale": 0.52},
 	"altar": {"name": "Altar de sacrificios", "price": 120, "icon_scale": 0.52},
 }
@@ -75,6 +76,7 @@ const HIT_RECTS := {
 	"torch": Rect2(-12, -78, 24, 81),
 	"campfire": Rect2(Vector2(-26, -40) * CAMPFIRE_SCALE, Vector2(52, 50) * CAMPFIRE_SCALE),
 	"hut": Rect2(Vector2(-46, -80) * HUT_SCALE, Vector2(92, 82) * HUT_SCALE),
+	"dock": Rect2(-22, -8, 44, Dock.LENGTH + 18.0),
 	"statue": Rect2(Vector2(-27, -96) * Statue.SCALE, Vector2(54, 98) * Statue.SCALE),
 	"altar": Rect2(Vector2(-62, -62) * ALTAR_SCALE, Vector2(124, 64) * ALTAR_SCALE),
 }
@@ -378,6 +380,14 @@ func _grow_fruit(dt: float) -> void:
 		_has_fruit[free_slots.pick_random()] = true
 		_grow_t = _grow_time()
 
+## Dónde se acomoda si la ponés en p (el muelle, en la orilla; las demás, ahí mismo).
+func snap(p: Vector2, _poly: PackedVector2Array) -> Vector2:
+	return p
+
+## Lo que tiene que haber entre esta y otra.
+func gap_to(_other: Decoration) -> float:
+	return DecorPlacer.MIN_GAP
+
 ## La base, en el piso (en la choza, frente a la puerta, donde entra y sale el que vive ahí).
 func door() -> Vector2:
 	return global_position + Vector2(0, LIFT)
@@ -421,7 +431,7 @@ func _draw_over() -> void:
 	pass
 
 ## Una decoración nueva de ese tipo (ver KINDS): la choza es una Hut, la fogata, una Campfire, la
-## huerta, una Garden y la estatua, una Statue; las demás, Decoration.
+## huerta, una Garden, la estatua, una Statue, y el muelle, un Dock; las demás, Decoration.
 static func make(k: String) -> Decoration:
 	var d: Decoration
 	match k:
@@ -429,6 +439,7 @@ static func make(k: String) -> Decoration:
 		"campfire": d = Campfire.new()
 		"garden": d = Garden.new()
 		"statue": d = Statue.new()
+		"dock": d = Dock.new()
 		_: d = Decoration.new()
 	d.kind = k
 	return d
@@ -455,7 +466,8 @@ static func paint(ci: CanvasItem, k: String, v: float, t: float, fruit: Array[fl
 		at := Vector2.ZERO, size := 1.0, wind := Vector2.ZERO) -> void:
 	ci.draw_set_transform(at, 0.0, Vector2.ONE * size)
 	var shadow: float = {"palm": 20.0, "campfire": 25.0 * CAMPFIRE_SCALE, "garden": 62.0, "statue": 31.0, "hut": 44.0 * HUT_SCALE, "altar": 48.0 * ALTAR_SCALE}.get(k, 14.0)
-	ci.draw_colored_polygon(_ellipse(Vector2(0, 2), shadow, 5), Color(0, 0, 0, 0.18))
+	if k != "dock":
+		ci.draw_colored_polygon(_ellipse(Vector2(0, 2), shadow, 5), Color(0, 0, 0, 0.18))
 	if k == "hut":
 		ci.draw_set_transform(at, 0.0, Vector2.ONE * size * HUT_SCALE)   # La choza, en sus medidas
 	elif k == "altar":
@@ -478,6 +490,7 @@ static func paint(ci: CanvasItem, k: String, v: float, t: float, fruit: Array[fl
 		"campfire": _paint_campfire(ci, t, lit)
 		"hut": _paint_hut(ci, v, t, lit, label, 1.0 if fruit.is_empty() else fruit[0])
 		"statue": Statue.paint_statue(ci, v, t)
+		"dock": Dock.paint_dock(ci, v, fruit.is_empty())
 		"altar": _paint_altar(ci, t, lit)
 
 static func _paint_palm(ci: CanvasItem, v: float, t: float, nuts: Array[float], wind: Vector2) -> void:

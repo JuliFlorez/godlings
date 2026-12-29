@@ -341,9 +341,13 @@ var _farm: VillagerFarm
 var _build: VillagerBuild
 # --- La estatua del dios (ver VillagerStatue): le reza o la escupe ---
 var _statue: VillagerStatue
-## Trabajando en la huerta o en una obra, o en la estatua (o yendo).
+# --- La canoa (ver VillagerCanoe): sale a pescar mar adentro ---
+var _canoe: VillagerCanoe
+## La canoa en la que va (lo mueve ella), o null.
+var boat: Canoe
+## Trabajando en la huerta o en una obra, en la estatua o pescando en la canoa (o yendo).
 func working() -> bool:
-	return _farm.busy() or _build.busy() or _statue.busy()
+	return _farm.busy() or _build.busy() or _statue.busy() or _canoe.busy()
 # --- Juegos (ver VillagerPlay): de chico juega a la mancha, en la orilla y sigue a sus padres ---
 var _play: VillagerPlay
 
@@ -428,6 +432,7 @@ func _init() -> void:
 	_farm = VillagerFarm.new(self)
 	_build = VillagerBuild.new(self)
 	_statue = VillagerStatue.new(self)
+	_canoe = VillagerCanoe.new(self)
 	_burn = VillagerBurn.new(self)
 	_freeze = VillagerFreeze.new(self)
 	_flu = VillagerFlu.new(self)
@@ -514,6 +519,14 @@ func _start_floating() -> void:
 		swing_vel = 0.0
 		z_index = 0
 
+## Se cae de la canoa al agua (la dio vuelta el tiburón, le cayó un rayo...).
+func overboard() -> void:
+	if boat == null:
+		return
+	water_surface_y = WaterArea.level_at(get_tree(), boat.spot.y)
+	_canoe.lose_boat(true)
+	_start_floating()
+
 func exit_water() -> void:
 	touching_water = false
 	# Ahogándose se hunde por debajo del área de agua: sigue hasta desaparecer
@@ -535,7 +548,7 @@ func exit_water() -> void:
 ## (ver body). Que esté muerto va aparte (dead): un cadáver también se arrastra, flota, se cae o gira
 ## en un tornado; tirado en el piso es LYING.
 enum Body { WALKING, EATEN, RISING, ALTAR, DRAGGED, INSIDE, TORNADO, PINNED, FLOATING, DROWNING, FALLING,
-		LYING, ASLEEP, FROZEN }
+		LYING, ASLEEP, FROZEN, ABOARD }
 
 ## El estado del cuerpo, según los flags (dragging, inside, in_water...), en orden de prioridad: si
 ## está agarrado no importa que esté dormido, si flota no importa que esté muerto, etcétera. Es lo
@@ -563,6 +576,8 @@ func body() -> Body:
 		return Body.FROZEN   # Congelado en la isla: quieto hasta que se derrita (en el agua, flota)
 	if dead:
 		return Body.LYING
+	if boat:
+		return Body.ABOARD   # En la canoa: lo mueve ella (ver VillagerCanoe)
 	if asleep:
 		return Body.ASLEEP
 	return Body.WALKING
@@ -576,7 +591,7 @@ func _physics_process(dt: float) -> void:
 			pass
 		Body.RISING:
 			_rise(dt)   # Volviendo a la vida: lo mueve la luz
-		Body.DRAGGED, Body.PINNED:
+		Body.DRAGGED, Body.PINNED, Body.ABOARD:
 			velocity = Vector2.ZERO
 		Body.FROZEN:
 			velocity = Vector2.ZERO
@@ -731,6 +746,8 @@ func _walk_ai(dt: float) -> void:
 			return   # Trabajando en la huerta, o yendo (ver VillagerFarm)
 		if _statue.walk(dt):
 			return   # En la estatua, o yendo (ver VillagerStatue)
+		if _canoe.walk(dt):
+			return   # Yendo a la canoa, o volviendo con los peces (ver VillagerCanoe)
 		_build.seek(dt)
 		if _build.walk(dt):
 			return   # Construyendo una choza, o yendo (ver VillagerBuild)
@@ -841,10 +858,10 @@ func is_alive() -> bool:
 	return not dead and not eaten and not is_queued_for_deletion()
 
 ## Parado o caminando en la isla (no agarrado, volando, en el agua, en un tornado, adentro de su
-## choza, congelado ni muerto). Es lo mismo que body() == Body.WALKING, escrito de una (se llama
+## choza, en la canoa, congelado ni muerto). Es lo mismo que body() == Body.WALKING, escrito de una (se llama
 ## muchísimo).
 func is_idle() -> bool:
-	return not (dragging or falling or in_water or eaten or dead or tornado or inside or asleep or altar or _freeze.frozen)
+	return not (dragging or falling or in_water or eaten or dead or tornado or inside or asleep or altar or boat or _freeze.frozen)
 
 ## Qué tan de noche es (0 mediodía, 1 noche cerrada; ver Sky.night).
 func _night() -> float:
@@ -1445,6 +1462,8 @@ func can_zap() -> bool:
 	return _burn.can_zap()
 
 func zap() -> void:
+	if can_zap() and not shielded():
+		overboard()   # (Si iba en la canoa)
 	_burn.zap()
 
 func zap_pinned() -> bool:
@@ -1455,6 +1474,7 @@ func ashes() -> float:
 
 ## Se prende fuego (la bola de fuego, ver Fireball). Congelado, en cambio, se derrite.
 func ignite() -> void:
+	overboard()   # (Si iba en la canoa)
 	_burn.ignite()
 
 # --- HIELO (lo que el resto del juego le pregunta al aldeano; ver VillagerFreeze) ---
@@ -1466,6 +1486,8 @@ func can_freeze() -> bool:
 
 ## Lo congela (ver Frost). Al que se está quemando, en cambio, lo apaga.
 func freeze() -> void:
+	if can_freeze():
+		overboard()   # (Si iba en la canoa: el bloque flota)
 	_freeze.freeze()
 
 ## Se derrite de golpe.
@@ -2061,6 +2083,7 @@ func _process(dt: float) -> void:
 	_farm.update(dt)
 	_build.update(dt)
 	_statue.update(dt)
+	_canoe.update(dt)
 	_update_wards(dt)
 	_update_waterline()
 	_scared = maxf(0.0, _scared - dt)
@@ -2074,13 +2097,14 @@ func _process(dt: float) -> void:
 func _update_waterline() -> void:
 	if _waterline == null:
 		return
-	var cut := in_water and not dragging
+	var aboard := boat != null and not _canoe.hopping()
+	var cut := (in_water or aboard) and not dragging
 	for m: ShaderMaterial in [_waterline, _burn.xray_mat]:
 		if m == null:
 			continue
 		m.set_shader_parameter("cut", cut)
 		if cut:
-			m.set_shader_parameter("water_y", water_surface_y + WATERLINE_DEPTH)
+			m.set_shader_parameter("water_y", boat.spot.y + 3.0 if aboard else water_surface_y + WATERLINE_DEPTH)
 
 func _update_drag(dt: float) -> void:
 	var m := get_global_mouse_position()
