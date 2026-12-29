@@ -200,7 +200,7 @@ func _lift_off() -> void:
 	for r in _riders.duplicate():
 		_fling(r)
 
-## Los que agarra (aldeanos, tiburones, cocos, chozas, estatuas).
+## Los que agarra (aldeanos, tiburones, cocos, chozas, estatuas, altares).
 func _suck() -> void:
 	if not _wet:
 		for node in get_tree().get_nodes_in_group("breakable"):

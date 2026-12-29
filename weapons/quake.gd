@@ -93,7 +93,7 @@ func strike() -> void:
 		v.add_mood(VillagerMood.MOOD_QUAKE, "Hubo un terremoto")
 		if not v.inside:
 			v.scare(DURATION * 0.7, v.global_position + Vector2(randf_range(-1.0, 1.0), 0.0))
-	# Qué chozas y estatuas se van a venir abajo, y cuándo
+	# Qué chozas, estatuas y altares se van a venir abajo, y cuándo
 	_doomed.clear()
 	for node in get_tree().get_nodes_in_group("breakable"):
 		if randf() < HUT_COLLAPSE:

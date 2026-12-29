@@ -421,6 +421,7 @@ const EN := {
 	"Muelle y canoa": "Dock and canoe",
 	"Estatua del dios": "Statue of the god",
 	"¡Se rompió la estatua!": "The statue broke!",
+	"¡Se rompió el altar!": "The altar broke!",
 	"En obra": "Being built",
 	# Mundo
 	"+%d ofrendas": "+%d offerings",

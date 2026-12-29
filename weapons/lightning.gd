@@ -132,7 +132,7 @@ func _strike(at: Vector2) -> void:
 	_thunder.play()
 	_sparks(at, 26)
 
-	# La choza (o la estatua) en la que cae, la de más adelante, se hace pedazos
+	# La choza (o la estatua o el altar) en la que cae, la de más adelante, se hace pedazos
 	var hut: Decoration = null
 	for node in get_tree().get_nodes_in_group("breakable"):
 		var h := node as Decoration

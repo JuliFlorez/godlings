@@ -4,9 +4,10 @@ class_name HutDebris
 ## paja, una hoja, un hueso o el cartel con su nombre. Sale volando, rebota en el piso, queda
 ## tirado un rato (en el piso, debajo de los aldeanos) y se desvanece; si cae fuera de la isla
 ## se hunde en el agua. Se dibuja en las medidas de la choza (ver Decoration.HUT_SCALE).
-## burst arma todos los de una choza y burst_statue, los de la estatua (cascotes y la cabeza).
+## burst arma todos los de una choza, burst_statue los de la estatua (cascotes y la cabeza) y
+## burst_altar los del altar (la piedra partida, las patas, los braseros, los huesos y la calavera).
 
-enum Kind { CANE, PLANK, STRAW, LEAF, BONE, SIGN, STONE, HEAD }
+enum Kind { CANE, PLANK, STRAW, LEAF, BONE, SIGN, STONE, HEAD, SKULL, BOWL }
 
 const GRAVITY := 1300.0
 const BOUNCE_SPEED := 220.0           # Más rápido que esto rebota al tocar el piso
@@ -94,6 +95,26 @@ static func burst_statue(s: Statue, from: Vector2, force: float, burnt := 0.0) -
 	pieces.append(_piece(Kind.HEAD, Vector2(0, -58), Vector2(44, 40), Color.WHITE))
 	_throw(s, pieces, from, force, burnt, Statue.SCALE)
 	dust(s.get_parent(), s.door(), Statue.C_STONE, 26, 220.0)
+
+## Rompe el altar d (ver Altar.smash).
+static func burst_altar(d: Decoration, from: Vector2, force: float, burnt := 0.0) -> void:
+	var stone := Decoration.C_ALTAR_STONE
+	var dark := stone.darkened(0.22)
+	var pieces: Array[HutDebris] = []
+	for i in 14:   # La tarima, en cascotes
+		pieces.append(_piece(Kind.STONE, Vector2(randf_range(-42.0, 42.0), randf_range(-15.0, -3.0)),
+				Vector2(randf_range(9.0, 17.0), randf_range(7.0, 11.0)), stone.darkened(randf_range(0.0, 0.25))))
+	for side: float in [-1.0, 1.0]:
+		pieces.append(_piece(Kind.STONE, Vector2(side * 18.0, Decoration.ALTAR_TOP + 5.0), Vector2(36, 12), stone))   # La piedra, partida al medio
+		pieces.append(_piece(Kind.PLANK, Vector2(side * 22.0, -25), Vector2(12, 18), dark))   # Las patas
+		pieces.append(_piece(Kind.PLANK, Vector2(side * 53.0, -15), Vector2(8, 28), dark))    # Los braseros
+		pieces.append(_piece(Kind.BOWL, Vector2(side * 53.0, -34), Vector2(18, 7), Color(0.62, 0.38, 0.16)))
+		var bone := _piece(Kind.BONE, Vector2(0, -25), Vector2.ZERO, Color.WHITE)
+		bone.rotation = side * 0.7
+		pieces.append(bone)
+	pieces.append(_piece(Kind.SKULL, Vector2(0, -25), Vector2.ZERO, Color.WHITE))
+	_throw(d, pieces, from, force, burnt, Decoration.ALTAR_SCALE)
+	dust(d.get_parent(), d.door(), stone, 26, 220.0)
 
 ## Pone los pedazos de d en su lugar y los tira para afuera desde from.
 static func _throw(d: Decoration, pieces: Array[HutDebris], from: Vector2, force: float, burnt: float, size: float) -> void:
@@ -235,3 +256,13 @@ func _draw() -> void:
 			draw_polyline(pts, ink, 1.0, true)
 		Kind.HEAD:
 			Statue.paint_head(self, Vector2(0, 58), 0.0)
+		Kind.SKULL:
+			Decoration._skull(self, Vector2.ZERO, 5.0, ink)
+		Kind.BOWL:
+			var pts := PackedVector2Array()
+			for i in 9:
+				var a := PI * i / 8.0
+				pts.append(Vector2(-cos(a) * hx, -hy + sin(a) * size.y))
+			draw_colored_polygon(pts, color)
+			pts.append(pts[0])
+			draw_polyline(pts, ink, 1.2, true)

@@ -11,6 +11,7 @@ class_name Altar
 ## se asustan, los devotos te creen más ("aceptó la ofrenda") y su pareja y su familia, mucho
 ## menos. Entre un ritual y otro los braseros tardan en volver a prenderse. Si lo agarrás antes
 ## de que termine, lo salvás. Los chicos no: son muy chicos para eso.
+## Los poderes lo rompen, como a la choza (ver smash).
 ## Sacrificar al líder de la tribu da un sacrificio de más, pero toda la tribu (menos sus
 ## enemigos) te cree menos.
 ## Mientras tenés agarrado a un aldeano, arriba del altar se ve lo que te daría sacrificarlo y lo
@@ -28,6 +29,7 @@ const FAITH_LOVED := 25.0           # Su pareja y su familia te creen mucho meno
 const MOOD_LOVED := -10.0           # ...y se ponen todavía más tristes
 const LEADER_SACRIFICES := 1        # Sacrificar al líder: un sacrificio de más...
 const LEADER_FAITH := 10.0          # ...pero toda la tribu (menos sus enemigos) te cree esto menos
+const SMASH_FEAR := 12.0            # Lo rompió un poder: miedo para los que lo vieron (los herejes se ríen)
 const STRUGGLE_EVERY := Vector2(0.2, 0.45)
 const FLARE := 0.8                  # Lo que se avivan los braseros al final del ritual (veces lit)
 const BEAM_TIME := 0.8
@@ -100,6 +102,29 @@ func _start(v: Villager) -> void:
 ## Lo sacaron del altar antes de tiempo (o quitaron el altar): no hay sacrificio.
 func release() -> void:
 	victim = null
+
+## Lo rompe un poder (ver Decoration.smash): vuela en pedazos. Si estaban sacrificando a alguien,
+## se cae de la piedra y no hay sacrificio (pero lo que rompió el altar lo puede agarrar a él).
+func smash(from: Vector2, force: float, burnt := 0.0) -> void:
+	if not deco.is_in_group("altar") or deco.moving:
+		return
+	deco.remove_from_group("altar")
+	deco.remove_from_group("breakable")
+	if is_instance_valid(victim) and victim.altar == self:
+		victim.leave_altar()   # Ya, antes de que el poder se fije a quiénes alcanza
+	victim = null
+	for v: Villager in get_tree().get_nodes_in_group("villager"):
+		var seen := v.witness(deco.door()) if v.is_alive() and not v.is_zombie() else 0.0
+		if seen <= 0.0:
+			continue
+		if v.creed() == VillagerFaith.Creed.HERETIC:
+			v.say(Villager.Bubble.LAUGH, 1.8, false)
+		else:
+			v.add_fear(SMASH_FEAR * seen)
+	Game.say("¡Se rompió el altar!", deco.get_global_transform_with_canvas().origin + Vector2(0, -80), UiStyle.C_WARN)
+	HutDebris.burst_altar(deco, from, force, burnt)
+	_embers(deco.altar_top())
+	deco.queue_free()
 
 ## Lo que da sacrificar a v ahora: "offerings" (más cuanto más cree en vos), "sacrifices" (de
 ## noche, con la Luna de Sangre y si es el líder, más), "xp", y "time": 0 de día, 1 de noche, 2

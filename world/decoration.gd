@@ -134,6 +134,7 @@ const C_HUT_INK := Color(0.22, 0.13, 0.06)   # El contorno de todo
 const C_HUT_WOOD := Color(0.5, 0.31, 0.15)
 ## Altar de sacrificios: como la choza, se dibuja en sus medidas y se agranda ALTAR_SCALE veces.
 const ALTAR_SCALE := 1.3
+const ALTAR_HALF_W := 57.0          # La mitad de lo que ocupa en el piso, con los braseros (ver footprint_point)
 const ALTAR_TOP := -44.0            # La cara de arriba de la piedra (donde queda acostado el que sacrificás)
 const ALTAR_LIGHT := Vector2(0, -50)   # Donde ilumina de noche (entre los braseros)
 const ALTAR_LIGHT_SCALE := 1.2
@@ -178,6 +179,7 @@ func _ready() -> void:
 	valid = valid
 	if kind == "altar" and not ghost:
 		add_to_group("altar")   # Los aldeanos que soltás encima se sacrifican (ver Villager._stop_drag)
+		add_to_group("breakable")   # (Ver smash)
 		ritual = Altar.new()
 		add_child(ritual)
 	if (kind == "torch" or kind == "altar" or kind == "campfire") and not ghost:
@@ -393,13 +395,20 @@ func door() -> Vector2:
 	return global_position + Vector2(0, LIFT)
 
 ## El punto del piso que ocupa más cerca de p: para saber si la alcanzó un poder.
-func footprint_point(_p: Vector2) -> Vector2:
-	return door()
+func footprint_point(p: Vector2) -> Vector2:
+	var base := door()
+	if kind == "altar":
+		var half := ALTAR_HALF_W * ALTAR_SCALE
+		return Vector2(clampf(p.x, base.x - half, base.x + half),
+				clampf(p.y, base.y + ALTAR_TOP * ALTAR_SCALE, base.y))   # Hasta la piedra: apuntarle ahí también vale
+	return base
 
 ## La rompe un poder (el meteorito, el rayo, el tornado o el terremoto), desde from, con fuerza force
-## (px/s) y burnt (0..1) de chamuscada. Solo las del grupo "breakable" (la choza y la estatua).
-func smash(_from: Vector2, _force: float, _burnt := 0.0) -> void:
-	pass
+## (px/s) y burnt (0..1) de chamuscada. Solo las del grupo "breakable" (la choza, la estatua y el
+## altar: ver Altar.smash).
+func smash(from: Vector2, force: float, burnt := 0.0) -> void:
+	if ritual:
+		ritual.smash(from, force, burnt)
 
 func _draw() -> void:
 	paint(self, kind, variant, World.anim_time, ALL_FRUIT if ghost else _fruit_size,
