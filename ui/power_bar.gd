@@ -1,7 +1,7 @@
 extends VBoxContainer
 class_name PowerBar
-## La barra de abajo al centro (ver HUD): el modo del click (arrastrar aldeanos, seleccionarlos o
-## editar la isla) y los poderes, en dos pestañas (los malos y los buenos). Cada poder tiene su
+## La barra de abajo al centro (ver HUD): el modo del click (arrastrar aldeanos o editar
+## la isla) y los poderes, en dos pestañas (los malos y los buenos). Cada poder tiene su
 ## slot: lo saca o lo guarda; bloqueado, se ve apagado y lleva a la tienda; resaltado mientras
 ## está afuera, y con una barrita abajo mientras se recarga. Si en una pestaña hay más de MAX_SLOTS,
 ## se corren con las flechas de los costados (ver ArrowRow). Ocupa toda la pantalla sin atajar el
@@ -27,7 +27,6 @@ var _slot_hover: StyleBoxFlat
 var _slot_active: StyleBoxFlat
 var _slot_mode: StyleBoxFlat
 var _drag_btn: Button
-var _select_btn: Button
 var _edit_btn: Button
 
 func _ready() -> void:
@@ -53,12 +52,10 @@ func _ready() -> void:
 	bars.add_theme_constant_override("separation", 10)
 	center.add_child(bars)
 
-	# Modo del click: arrastrar aldeanos, seleccionarlos (carnet) o editar la isla
+	# Modo del click: arrastrar aldeanos o editar la isla
 	var mode_row := _toolbar_panel(bars)
 	_drag_btn = _tool_slot(mode_row, "hand", "Arrastrar", "", true, "")   # (Los tooltips, con su tecla: ver refresh)
 	_drag_btn.pressed.connect(hud.set_drag_mode)
-	_select_btn = _tool_slot(mode_row, "select", "Seleccionar", Controls.label(Controls.SELECT_MODE), true, "")
-	_select_btn.pressed.connect(hud.set_select_mode.bind(true))
 	_edit_btn = _tool_slot(mode_row, "edit", "Editar isla", Controls.label(Controls.EDIT_ISLAND), true, "")
 	_edit_btn.pressed.connect(hud.set_edit_mode.bind(true))
 	mode_row.get_parent().size_flags_vertical = Control.SIZE_SHRINK_END   # Abajo, a la par de los poderes
@@ -137,14 +134,11 @@ func refresh() -> void:
 		if slot.has_meta("cost"):   # Lo que gasta de devoción: en el tooltip, y la gotita si ya lo compraste
 			slot.tooltip_text += "\n" + tr("Gasta %d de devoción cada vez") % int(power.cost)
 			(slot.get_meta("cost_badge") as Control).visible = power.unlocked
-	var dragging := not hud.select_mode and not hud.edit_mode
-	for b: Array in [[_drag_btn, dragging], [_select_btn, hud.select_mode], [_edit_btn, hud.edit_mode]]:
+	for b: Array in [[_drag_btn, not hud.edit_mode], [_edit_btn, hud.edit_mode]]:
 		b[0].add_theme_stylebox_override("normal", _slot_mode if b[1] else _slot_idle)
 		b[0].add_theme_stylebox_override("hover", _slot_mode if b[1] else _slot_hover)
 	# Con su tecla, que sale de Controls (y acá, así siguen al idioma)
-	_drag_btn.tooltip_text = Controls.tip("Agarrá y tirá aldeanos", Controls.SELECT_MODE)
-	_select_btn.tooltip_text = Controls.tip("Click en un aldeano para ver su carnet, o en una choza para ponerle nombre",
-			Controls.SELECT_MODE)
+	_drag_btn.tooltip_text = tr("Agarrá y tirá aldeanos · click derecho en uno para ver su carnet, o en una choza para ponerle nombre")
 	_edit_btn.tooltip_text = Controls.tip("Mover y quitar decoraciones, sin agarrar aldeanos", Controls.EDIT_ISLAND)
 
 ## Slot de un arma o poder de la tienda: resaltado mientras está afuera; bloqueado se ve

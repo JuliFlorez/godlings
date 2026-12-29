@@ -2129,14 +2129,15 @@ func _update_drag(dt: float) -> void:
 	_shove_others()
 
 func _on_input_event(_viewport: Node, event: InputEvent, _shape_idx: int) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		if event.pressed and not dragging and not eaten and _rising <= 0.0 and not Power.aiming():
-			# En modo seleccionar no se lo agarra: se abre su carnet. Editando la isla, nada
+			# Con el izquierdo se lo agarra y con el derecho se abre su carnet. Editando la isla, nada
 			_ensure_hud()
 			if hud and hud.edit_mode:
 				return
-			if hud and hud.select_mode:
-				hud.select_villager(self)
+			if event.button_index == MOUSE_BUTTON_RIGHT:
+				if hud:
+					hud.select_villager(self)
 			else:
 				_start_drag()
 			get_viewport().set_input_as_handled()

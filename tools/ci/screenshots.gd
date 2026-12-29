@@ -72,9 +72,6 @@ func _run() -> void:
 		await _shot("aiming")
 		lightning.set_armed(false)
 
-	_hud.set_select_mode(true)
-	await _seconds(0.3)
-	await _shot("select_mode")
 	_hud.set_edit_mode(true)
 	await _seconds(0.3)
 	await _shot("edit_mode")

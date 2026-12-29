@@ -92,12 +92,6 @@ func _draw() -> void:
 			draw_circle(Vector2(0.14, 0.46) * s, w * 0.5, skin, true, -1.0, true)
 			draw_rect(Rect2(Vector2(0.27, 0.48) * s, Vector2(0.48, 0.24) * s), skin)
 			draw_circle(Vector2(0.51, 0.7) * s, s * 0.24, skin, true, -1.0, true)
-		"select":
-			# Flecha del mouse
-			var arrow := _pts([0.26, 0.06, 0.26, 0.84, 0.44, 0.67, 0.57, 0.95, 0.71, 0.89, 0.58, 0.61, 0.82, 0.61])
-			draw_colored_polygon(arrow, Color.WHITE)
-			arrow.append(arrow[0])
-			draw_polyline(arrow, Color(0.1, 0.13, 0.22), maxf(1.5, s * 0.06), true)
 		"plus":
 			# Una cruz gorda blanca con borde
 			var a := 0.12

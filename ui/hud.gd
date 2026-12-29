@@ -4,7 +4,7 @@ class_name HUD
 ## isla, la tienda y el historial, el + de invocar con la devoción, las monedas y la pista de lo
 ## que conviene hacer); abajo, PowerBar (el modo del click y los poderes). Además abre los paneles
 ## (la tienda, el historial, el carnet, el cartel de la choza, el árbol y la pausa), lleva el modo
-## del click (arrastrar, seleccionar o editar la isla), los carteles flotantes y los nombres arriba
+## del click (arrastrar o editar la isla), los carteles flotantes y los nombres arriba
 ## de las cabezas. Muestra la partida (ver Game) pero no guarda nada.
 ## Debajo de todo va overlay: lo que se dibuja encima del mundo sin el tinte de la noche (el
 ## destello, el rayo y el meteorito, ver Painter).
@@ -12,12 +12,9 @@ class_name HUD
 signal spawn_pressed
 signal expand_pressed
 signal decoration_chosen(kind: String)
-signal select_mode_changed(on: bool)
 signal edit_mode_changed(on: bool)
 signal menu_requested
 
-## Modo seleccionar: el click sobre un aldeano abre su carnet en vez de agarrarlo.
-var select_mode := false
 ## Modo editar isla: el click es para mover las decoraciones (y el derecho, para quitarlas), y
 ## no agarra aldeanos ni cocos. Fuera de este modo las decoraciones no se tocan (ver
 ## DecorPlacer): así no se mueven sin querer.
@@ -72,10 +69,7 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not event is InputEventKey or get_tree().paused:
 		return
-	if event.is_action_pressed(Controls.SELECT_MODE):
-		set_select_mode(not select_mode)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(Controls.HISTORY) and visible:   # En el menú de inicio no (todavía no hay partida)
+	if event.is_action_pressed(Controls.HISTORY) and visible:   # En el menú de inicio no (todavía no hay partida)
 		toggle_history()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(Controls.EDIT_ISLAND) and visible:
@@ -168,34 +162,22 @@ func toggle_history() -> void:
 		_shop.close()
 	_history.open()
 
-# ---- Modo del click: arrastrar, seleccionar (carnet) o editar la isla ----
-func set_select_mode(on: bool) -> void:
-	if on == select_mode:
-		return
-	if on:
-		set_edit_mode(false)
-	select_mode = on
-	if not on:
-		_card.close()
-		_hut_card.close()
-	select_mode_changed.emit(on)
-	_refresh()
-
+# ---- Modo del click: arrastrar aldeanos o editar la isla ----
 func set_edit_mode(on: bool) -> void:
 	if on == edit_mode:
 		return
 	if on:
-		set_select_mode(false)
+		_card.close()
+		_hut_card.close()
 	edit_mode = on
 	edit_mode_changed.emit(on)
 	_refresh()
 
-## Vuelve a arrastrar aldeanos (ni seleccionar ni editar la isla).
+## Vuelve a arrastrar aldeanos (deja de editar la isla).
 func set_drag_mode() -> void:
-	set_select_mode(false)
 	set_edit_mode(false)
 
-## Click sobre un aldeano en modo seleccionar: abre su carnet.
+## Click derecho sobre un aldeano: abre su carnet.
 func select_villager(v: Villager) -> void:
 	_hut_card.close()
 	_card.open(v)
@@ -210,7 +192,7 @@ func open_family_tree(id: int) -> void:
 	_hut_card.close()
 	_family_tree.open(id)
 
-## Click sobre una choza en modo seleccionar: abre su cartel, para ponerle nombre.
+## Click derecho sobre una choza: abre su cartel, para ponerle nombre.
 func select_hut(h: Hut) -> void:
 	_card.close()
 	_hut_card.open(h)
@@ -325,10 +307,7 @@ func _hint_text() -> String:
 		DecorPlacer.Edit.COCONUT_HELD:
 			return tr("Soltalo encima de un aldeano para partirlo.")
 		DecorPlacer.Edit.HUT:
-			return tr("Click para ponerle nombre al cartel de la choza.")
-	if select_mode:
-		return tr("Click en un aldeano para ver su carnet y ponerle nombre, o en una choza para escribir su cartel · %s para volver a arrastrar.") \
-				% Controls.label(Controls.SELECT_MODE)
+			return tr("Click derecho para ponerle nombre al cartel de la choza.")
 	if edit_mode:
 		return tr("Arrastrá una decoración para moverla · click derecho para quitarla (devuelve la mitad) · %s para volver a arrastrar aldeanos.") \
 				% Controls.label(Controls.EDIT_ISLAND)

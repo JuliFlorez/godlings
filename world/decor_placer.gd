@@ -8,8 +8,8 @@ class_name DecorPlacer
 ## click izquierdo para moverlas (si se sueltan fuera de la isla vuelven a su lugar) y con
 ## click derecho se quitan, devolviendo la mitad de lo que costaron; ahí los aldeanos que
 ## estén adelante no tapan. Fuera de ese modo no se tocan (así no se mueven sin querer), pero
-## los cocos (en la copa de las palmeras o sueltos) se agarran con click izquierdo, y en el modo
-## seleccionar un click en una choza abre su cartel para ponerle nombre (ver HutCard).
+## los cocos (en la copa de las palmeras o sueltos) se agarran con click izquierdo, y click
+## derecho en una choza abre su cartel para ponerle nombre (ver HutCard).
 
 const MIN_GAP := 14.0       # Distancia mínima entre decoraciones
 const REFUND := 0.5         # Parte del precio que se devuelve al quitar una decoración
@@ -26,8 +26,8 @@ var kind := ""
 var _ghost: Decoration
 
 ## Lo que está bajo el mouse: {"deco": Decoration}, {"palm": Decoration, "slot": int}
-## (un coco en la copa), {"nut": Coconut} (un coco suelto), {"hut": Hut} (una choza,
-## en el modo seleccionar), o vacío.
+## (un coco en la copa), {"nut": Coconut} (un coco suelto), {"hut": Hut} (una choza),
+## o vacío.
 var _hover := {}
 var _moving: Decoration
 var _move_from := Vector2.ZERO
@@ -152,11 +152,14 @@ func _edit_input(event: InputEvent) -> void:
 	var h := _pick(get_global_mouse_position())
 	if h.is_empty():
 		return
+	if h.has("hut"):   # Con el derecho, su cartel; con el izquierdo, nada
+		if event.button_index == MOUSE_BUTTON_RIGHT and hud:
+			hud.select_hut(h.hut)
+			get_viewport().set_input_as_handled()
+		return
 	get_viewport().set_input_as_handled()   # Que no agarre al aldeano de atrás
 	if event.button_index == MOUSE_BUTTON_LEFT:
-		if h.has("hut"):
-			hud.select_hut(h.hut)
-		elif h.has("nut"):
+		if h.has("nut"):
 			_grab_nut(h.nut)
 		elif h.has("palm"):
 			var nut := Coconut.new()
@@ -173,13 +176,9 @@ func _edit_input(event: InputEvent) -> void:
 func _editing() -> bool:
 	return hud != null and hud.edit_mode
 
-## En el modo seleccionar.
-func _selecting() -> bool:
-	return hud != null and hud.select_mode
-
 ## Lo que se puede agarrar bajo el mouse (lo de más adelante). Editando la isla, las
 ## decoraciones (aunque haya un aldeano delante: ahí no se los agarra). Si no, los cocos:
-## primero los sueltos y después los de las palmeras, y seleccionando, las chozas; vacío si hay
+## primero los sueltos y después los de las palmeras, y si no las chozas; vacío si hay
 ## un aldeano delante, que agarrar aldeanos (o abrir su carnet) tiene prioridad.
 func _pick(p: Vector2) -> Dictionary:
 	if Power.aiming() or _held_nut or get_tree().paused or get_viewport().gui_get_hovered_control() != null:
@@ -208,7 +207,7 @@ func _pick(p: Vector2) -> Dictionary:
 				if slot >= 0:
 					best = {"palm": c, "slot": slot}
 					best_y = c.global_position.y
-	if best.is_empty() and _selecting():
+	if best.is_empty():
 		for c in props.get_children():
 			if c is Decoration and c.is_in_group("hut") and c.hit_test(p) and c.global_position.y > best_y:
 				best = {"hut": c}

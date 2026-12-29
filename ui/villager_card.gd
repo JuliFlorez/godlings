@@ -1,6 +1,6 @@
 extends PanelContainer
 class_name VillagerCard
-## Carnet del aldeano: se abre con un click sobre él en modo seleccionar.
+## Carnet del aldeano: se abre con click derecho sobre él.
 ## Foto tipo carnet con el género abajo, número, y nombre y apellido para escribir
 ## (se ven arriba de su cabeza, ver NameTag), y su estado: sano, con gripe, curado, con la
 ## espora zombi (incubándola, con hongos o ya zombi), muerto o volviendo a la vida; y abajo, si
@@ -474,7 +474,7 @@ static func close_button(on_pressed: Callable) -> Button:
 	return b
 
 func _input(event: InputEvent) -> void:
-	# Click afuera del carnet: deja de escribir (si no, G o S escribirían en el nombre)
+	# Click afuera del carnet: deja de escribir (si no, G o R escribirían en el nombre)
 	if visible and event is InputEventMouseButton and event.pressed \
 			and not get_global_rect().has_point(get_global_mouse_position()):
 		_first.release_focus()

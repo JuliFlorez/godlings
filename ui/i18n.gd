@@ -168,11 +168,8 @@ const EN := {
 	"Tornado": "Tornado",
 	"Diluvio": "Flood",
 	"Arrastrar": "Drag",
-	"Seleccionar": "Select",
-	"Agarrá y tirá aldeanos": "Grab and throw villagers",
-	"Click en un aldeano para ver su carnet, o en una choza para ponerle nombre": "Click a villager to see their ID card, or a hut to name it",
-	"Click en un aldeano para ver su carnet y ponerle nombre, o en una choza para escribir su cartel · %s para volver a arrastrar.": "Click a villager to see their ID card and name them, or a hut to write its sign · %s to go back to dragging.",
-	"Click para ponerle nombre al cartel de la choza.": "Click to write a name on the hut's sign.",
+	"Agarrá y tirá aldeanos · click derecho en uno para ver su carnet, o en una choza para ponerle nombre": "Grab and throw villagers · right click one to see their ID card, or a hut to name it",
+	"Click derecho para ponerle nombre al cartel de la choza.": "Right click to write a name on the hut's sign.",
 	# Carnet
 	"Carnet de aldeano": "Villager ID card",
 	"N.º": "No.",

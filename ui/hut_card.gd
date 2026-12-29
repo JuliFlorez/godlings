@@ -1,6 +1,6 @@
 extends PanelContainer
 class_name HutCard
-## Cartel de la choza: se abre con un click sobre ella en modo seleccionar (o tocando la casa
+## Cartel de la choza: se abre con click derecho sobre ella (o tocando la casa
 ## en el carnet de un aldeano, ver VillagerCard). Tiene el dibujo de la choza, el nombre para
 ## escribir (se ve en el cartel de arriba de la puerta, ver Hut.hut_name) y los que
 ## viven ahí: un click en uno abre su carnet. Mientras está abierto, una flechita señala la choza.

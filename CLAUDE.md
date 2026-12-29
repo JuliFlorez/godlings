@@ -124,9 +124,9 @@ La CI (`.github/workflows/checks.yml`) corre en cada push tres jobs:
   (`tools/ci/smoke.gd`: aprieta las teclas y se fija que hagan lo suyo, juega de todo un poco, la
   guarda, la vuelve a cargar y compara cada aldeano).
   Falla si Godot escribe un error de script.
-- `screens`: con una pantalla virtual saca 18 capturas de la interfaz (`tools/ci/screenshots.gd`),
+- `screens`: con una pantalla virtual saca 17 capturas de la interfaz (`tools/ci/screenshots.gd`),
   saca las mismas en el commit de antes del push y dice en el log cuáles cambiaron, dónde y cómo
-  (`tools/ci/compare_screens.py`; al final, "Iguales: N de 18"). Si tocaste algo que se ve y no
+  (`tools/ci/compare_screens.py`; al final, "Iguales: N de 17"). Si tocaste algo que se ve y no
   querías cambiarlo, tienen que dar todas iguales. Se puede correr a mano contra cualquier commit
   (el input `antes`). Las capturas quedan en el artefacto "capturas" de cada corrida.
 

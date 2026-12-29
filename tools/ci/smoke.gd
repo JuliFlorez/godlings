@@ -115,17 +115,11 @@ func _setup() -> void:
 		vs[i]._play._cool = 0.0
 	print("Prueba de humo: %d aldeanos, todo desbloqueado, chozas y un altar" % _villagers().size())
 
-## Aprieta las teclas como el jugador (ver Controls): seleccionar, editar la isla, el historial y
+## Aprieta las teclas como el jugador (ver Controls): editar la isla, el historial y
 ## cerrarlo, sacar un poder y guardarlo, el zoom, la consola y la pausa. Lo que no hizo lo que tenía
 ## que hacer ("" si todo anduvo).
 func _keys() -> String:
 	var hud := get_first_node_in_group("hud") as HUD
-	_press(KEY_S)
-	if not hud.select_mode:
-		return "la tecla de seleccionar no pasó a seleccionar"
-	_press(KEY_S)
-	if hud.select_mode:
-		return "la tecla de seleccionar no volvió a arrastrar"
 	_press(KEY_I)
 	if not hud.edit_mode:
 		return "la tecla de editar la isla no la puso a editar"

@@ -8,7 +8,6 @@ class_name Controls
 ## sale del comentario de cada una (tools/controls_doc.py la arma, y la CI se fija que esté al día),
 ## y tests/test_controls.gd se fija que no se pisen.
 
-const SELECT_MODE := &"select_mode"
 const EDIT_ISLAND := &"edit_island"
 const HISTORY := &"history"
 const BACK := &"back"
@@ -43,7 +42,6 @@ const KEYS := {
 	&"power_resurrect": [KEY_L],                    # Sacar o guardar la resurrección
 	&"power_cupid": [KEY_A],                        # Sacar o guardar el arco de Cupido
 	&"power_friendship": [KEY_B],                   # Sacar o guardar la pelota de la amistad
-	&"select_mode": [KEY_S],                        # Arrastrar o seleccionar: el click abre el carnet de un aldeano o el cartel de una choza
 	&"edit_island": [KEY_I],                        # Editar la isla: mover y quitar decoraciones
 	&"history": [KEY_H],                            # Abrir o cerrar el historial
 	&"back": [KEY_ESCAPE],                          # Guardar el poder, cerrar lo que esté abierto o abrir el menú de pausa
