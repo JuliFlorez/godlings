@@ -46,6 +46,7 @@ func _ready() -> void:
 	if ghost:
 		return
 	add_to_group("hut")   # Los aldeanos buscan dónde vivir
+	add_to_group("breakable")   # (Ver smash)
 	_sky = get_tree().get_first_node_in_group("sky")
 	_hud = get_tree().get_first_node_in_group("hud")
 	# La puerta iluminada tiene que verse aunque la noche oscurezca todo
@@ -137,10 +138,6 @@ func hammer() -> void:
 	built += VillagerBuild.CYCLE / BUILD_TIME
 	if done() and is_inside_tree():
 		HutDebris.dust(get_parent(), door(), Decoration.hut_straw(variant), 18, 140.0)
-
-## El piso frente a la puerta, donde entra y sale el que vive ahí.
-func door() -> Vector2:
-	return global_position + Vector2(0, LIFT)
 
 ## El punto del piso que ocupa (del frente hasta HUT_DEPTH para atrás) más cerca de p.
 ## Para saber si la alcanzó el meteorito, el rayo o el tornado.

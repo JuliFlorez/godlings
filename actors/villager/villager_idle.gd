@@ -18,7 +18,7 @@ class_name VillagerIdle
 ## Es una parte del aldeano (Villager la crea en _init): v es él. No se guarda.
 
 enum Act { NONE, SIT, SULK, STRETCH, YAWN, SCRATCH, GAZE, WAVE, DANCE, CHEER, DUCK, FISH, MOURN,
-		TAG_IT, TAG_RUN, BUILD, SPLASH, WATER, PICK, HAMMER }
+		TAG_IT, TAG_RUN, BUILD, SPLASH, WATER, PICK, HAMMER, SPIT }
 
 ## Lo que dura cada uno (los que se repiten, entre x e y segundos), sin contar lo que tarda en
 ## terminar (OUTRO: levantarse, bajar los brazos).
@@ -34,6 +34,7 @@ const TIME := {
 	Act.SPLASH: Vector2(4.0, 4.0),
 	Act.WATER: Vector2(2.0, 2.0), Act.PICK: Vector2(1.3, 1.3),   # (Los de la huerta, lo que diga VillagerFarm)
 	Act.HAMMER: Vector2(5.0, 5.0),   # (Hasta que se termine la obra: ver VillagerBuild)
+	Act.SPIT: Vector2(1.5, 1.5),   # (Un hereje, a tu estatua: ver VillagerStatue)
 }
 const OUTRO := { Act.SIT: 0.6, Act.SULK: 0.7, Act.GAZE: 0.45, Act.DANCE: 0.4, Act.MOURN: 1.3,
 		Act.BUILD: 0.5, Act.SPLASH: 0.3 }
@@ -90,6 +91,8 @@ func start() -> void:
 		return   # Va a llorar a una tumba
 	if v._play.try_start():
 		return   # Se pone a jugar (los chicos)
+	if v._statue.try_start():
+		return   # Va a rezarle a tu estatua, o a escupirla
 	if v._farm.try_start():
 		return   # Se pone a trabajar en la huerta
 	if v._fish.try_fish_for_fire():

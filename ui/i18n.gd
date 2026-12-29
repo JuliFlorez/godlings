@@ -318,6 +318,7 @@ const EN := {
 	"Estuvo en la fogata": "Spent time by the campfire",
 	"Comió pescado asado": "Ate roasted fish",
 	"Trabajó en la huerta": "Worked in the garden",
+	"Le rezó a tu estatua": "Prayed to your statue",
 	"Ayudó a construir una choza": "Helped build a hut",
 	"Fue a llorar a una tumba": "Went to cry at a grave",
 	"Jugó a la mancha": "Played tag",
@@ -416,6 +417,8 @@ const EN := {
 	"Antorcha": "Torch",
 	"Fogata": "Campfire",
 	"Huerta": "Garden",
+	"Estatua del dios": "Statue of the god",
+	"¡Se rompió la estatua!": "The statue broke!",
 	"En obra": "Being built",
 	# Mundo
 	"+%d ofrendas": "+%d offerings",

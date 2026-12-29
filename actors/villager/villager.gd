@@ -339,9 +339,11 @@ var _camp: VillagerCamp
 var _farm: VillagerFarm
 # --- Construir (ver VillagerBuild): levanta con los demás las chozas nuevas ---
 var _build: VillagerBuild
-## Trabajando en la huerta o en una obra (o yendo).
+# --- La estatua del dios (ver VillagerStatue): le reza o la escupe ---
+var _statue: VillagerStatue
+## Trabajando en la huerta o en una obra, o en la estatua (o yendo).
 func working() -> bool:
-	return _farm.busy() or _build.busy()
+	return _farm.busy() or _build.busy() or _statue.busy()
 # --- Juegos (ver VillagerPlay): de chico juega a la mancha, en la orilla y sigue a sus padres ---
 var _play: VillagerPlay
 
@@ -425,6 +427,7 @@ func _init() -> void:
 	_camp = VillagerCamp.new(self)
 	_farm = VillagerFarm.new(self)
 	_build = VillagerBuild.new(self)
+	_statue = VillagerStatue.new(self)
 	_burn = VillagerBurn.new(self)
 	_freeze = VillagerFreeze.new(self)
 	_flu = VillagerFlu.new(self)
@@ -726,6 +729,8 @@ func _walk_ai(dt: float) -> void:
 			return   # Jugando (ver VillagerPlay)
 		if _farm.walk(dt):
 			return   # Trabajando en la huerta, o yendo (ver VillagerFarm)
+		if _statue.walk(dt):
+			return   # En la estatua, o yendo (ver VillagerStatue)
 		_build.seek(dt)
 		if _build.walk(dt):
 			return   # Construyendo una choza, o yendo (ver VillagerBuild)
@@ -2055,6 +2060,7 @@ func _process(dt: float) -> void:
 	_camp.update(dt)
 	_farm.update(dt)
 	_build.update(dt)
+	_statue.update(dt)
 	_update_wards(dt)
 	_update_waterline()
 	_scared = maxf(0.0, _scared - dt)

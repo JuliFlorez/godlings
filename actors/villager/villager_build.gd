@@ -50,7 +50,7 @@ func seek(dt: float) -> void:
 		return
 	_check = randf_range(CHECK.x, CHECK.y)
 	if _cool > 0.0 or v.is_child() or not _can_work() or not _calm() or v._idle.reacting() \
-			or v._fish.busy() or v._grief.busy() or v._camp.busy() or v._farm.busy():
+			or v._fish.busy() or v._grief.busy() or v._camp.busy() or v.working():
 		return
 	var best: Hut = null
 	var best_d := INF

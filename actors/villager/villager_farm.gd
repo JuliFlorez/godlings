@@ -60,7 +60,7 @@ func pouring() -> bool:
 ## Se quedó quieto (ver VillagerIdle.start): si en alguna huerta hay algo para hacer, capaz que va.
 func try_start() -> bool:
 	if _cool > 0.0 or state != State.NONE or v.is_child() or not _can_work() or not v._idle._free() \
-			or v._fish.busy() or v._grief.busy() or v._camp.busy() or v._build.busy():
+			or v._fish.busy() or v._grief.busy() or v._camp.busy() or v.working():
 		return false
 	var best: Garden = null
 	var best_d := INF

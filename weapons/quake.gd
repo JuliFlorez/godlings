@@ -25,7 +25,7 @@ var _time_left := 0.0            # Lo que le queda de temblar (0: quieta)
 var _cooldown := 0.0
 var _jolt_t := 0.0
 var _dust_t := 0.0
-var _doomed := []                # Chozas que se van a venir abajo: [choza, cuándo (lo que queda)]
+var _doomed := []                # Chozas (y estatuas) que se van a venir abajo: [cuál, cuándo (lo que queda)]
 var _rumble: AudioStreamPlayer
 static var _rumble_wav: AudioStreamWAV
 
@@ -93,9 +93,9 @@ func strike() -> void:
 		v.add_mood(VillagerMood.MOOD_QUAKE, "Hubo un terremoto")
 		if not v.inside:
 			v.scare(DURATION * 0.7, v.global_position + Vector2(randf_range(-1.0, 1.0), 0.0))
-	# Qué chozas se van a venir abajo, y cuándo
+	# Qué chozas y estatuas se van a venir abajo, y cuándo
 	_doomed.clear()
-	for node in get_tree().get_nodes_in_group("hut"):
+	for node in get_tree().get_nodes_in_group("breakable"):
 		if randf() < HUT_COLLAPSE:
 			_doomed.append([node, randf_range(DURATION * 0.15, DURATION * 0.75)])
 	_crack_ground()
@@ -140,7 +140,7 @@ func _process(dt: float) -> void:
 		d[1] -= dt
 		if d[1] <= 0.0:
 			if is_instance_valid(d[0]):   # (Antes del as: si ya la rompió otra cosa, está liberada)
-				var hut := d[0] as Hut
+				var hut := d[0] as Decoration
 				hut.smash(hut.door() + Vector2(randf_range(-10.0, 10.0), 6.0), HUT_FORCE)
 	_doomed = _doomed.filter(func(d: Array): return d[1] > 0.0)
 

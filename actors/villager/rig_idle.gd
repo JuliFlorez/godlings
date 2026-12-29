@@ -279,6 +279,8 @@ func _pose(i: VillagerIdle) -> void:
 			_pick(i.t)
 		VillagerIdle.Act.HAMMER:
 			_hammer(i)
+		VillagerIdle.Act.SPIT:
+			_spit(i.t)
 
 ## Se sienta en la arena: se agacha un poco, se deja caer (rebota apenas) y se queda sentado
 ## con las piernas abiertas, cambiando cada tanto de las manos en el regazo a los brazos sueltos,
@@ -705,6 +707,21 @@ func _hammer(i: VillagerIdle) -> void:
 	_head_tilt = 0.08 * sin(i.t * 0.9 + i.vary)
 	_mouth = _k(c, [Vector2(hit - 0.1, 0.0), Vector2(hit, 0.25), Vector2(hit + 0.2, 0.0)])
 	_smile = 0.6
+
+## Escupe (un hereje, a la estatua: ver VillagerStatue): junta saliva tirando la cabeza para atrás, la
+## larga de golpe para adelante (en VillagerStatue.SPIT_AT) y se queda mirándola con los brazos en jarra.
+func _spit(t: float) -> void:
+	_arm_k = ARM_K
+	var at := VillagerStatue.SPIT_AT
+	_lean = _k(t, [Vector2(0.0, 0.0), Vector2(at - 0.12, -0.16), Vector2(at + 0.04, 0.2), Vector2(at + 0.4, 0.0)])
+	_head_tilt = _k(t, [Vector2(0.0, 0.0), Vector2(at - 0.12, -0.2), Vector2(at + 0.04, 0.16), Vector2(at + 0.4, 0.0)])
+	_head_drop = _k(t, [Vector2(0.0, 0.0), Vector2(at - 0.12, -8.0), Vector2(at + 0.04, 14.0), Vector2(at + 0.4, 0.0)])
+	_rise = _k(t, [Vector2(0.0, 0.0), Vector2(at - 0.12, 8.0), Vector2(at + 0.04, -6.0), Vector2(at + 0.3, 0.0)])
+	var arms := _k(t, [Vector2(0.0, ARM_REST), Vector2(at - 0.12, 0.8), Vector2(at + 0.04, 1.0), Vector2(1.5, ARM_REST)])
+	_arm_l = arms
+	_arm_r = arms
+	_mouth = _k(t, [Vector2(at - 0.1, 0.0), Vector2(at, 0.6), Vector2(at + 0.2, 0.0)])
+	_smile = -0.8
 
 ## Lo que lleva en la mano: la lanza, la calabaza o la maza. Va después de la simulación (ver
 ## VillagerRig._process), con la mano ya en su lugar.

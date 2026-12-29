@@ -4,9 +4,9 @@ class_name HutDebris
 ## paja, una hoja, un hueso o el cartel con su nombre. Sale volando, rebota en el piso, queda
 ## tirado un rato (en el piso, debajo de los aldeanos) y se desvanece; si cae fuera de la isla
 ## se hunde en el agua. Se dibuja en las medidas de la choza (ver Decoration.HUT_SCALE).
-## burst arma todos los de una choza.
+## burst arma todos los de una choza y burst_statue, los de la estatua (cascotes y la cabeza).
 
-enum Kind { CANE, PLANK, STRAW, LEAF, BONE, SIGN }
+enum Kind { CANE, PLANK, STRAW, LEAF, BONE, SIGN, STONE, HEAD }
 
 const GRAVITY := 1300.0
 const BOUNCE_SPEED := 220.0           # Más rápido que esto rebota al tocar el piso
@@ -79,22 +79,39 @@ static func burst(h: Hut, from: Vector2, force: float, burnt := 0.0) -> void:
 		while pieces.size() > 34.0 * h.built:
 			pieces.pop_back().free()
 
+	_throw(h, pieces, from, force, burnt, Decoration.HUT_SCALE)
+	dust(parent, base, Decoration.hut_straw(h.variant), 26, 260.0)
+	dust(parent, base, Color(0.93, 0.83, 0.6, 0.8), 20, 160.0)   # Arena
+
+## Rompe la estatua s: los cascotes del pedestal y del cuerpo, los rayos y la cabeza, entera.
+static func burst_statue(s: Statue, from: Vector2, force: float, burnt := 0.0) -> void:
+	var pieces: Array[HutDebris] = []
+	for i in 16:
+		var y := -randf_range(4.0, 40.0)
+		var half := 24.0 if y > -14.0 else 15.0
+		pieces.append(_piece(Kind.STONE, Vector2(randf_range(-half, half), y), Vector2(randf_range(8.0, 15.0), randf_range(6.0, 11.0)),
+				Statue.C_STONE.darkened(randf_range(0.0, 0.2))))
+	pieces.append(_piece(Kind.HEAD, Vector2(0, -58), Vector2(44, 40), Color.WHITE))
+	_throw(s, pieces, from, force, burnt, Statue.SCALE)
+	dust(s.get_parent(), s.door(), Statue.C_STONE, 26, 220.0)
+
+## Pone los pedazos de d en su lugar y los tira para afuera desde from.
+static func _throw(d: Decoration, pieces: Array[HutDebris], from: Vector2, force: float, burnt: float, size: float) -> void:
+	var base := d.door()
 	for p in pieces:
-		var at := base + p.position * Decoration.HUT_SCALE
+		var at := base + p.position * size
 		var away := at - from
 		var dir := away.normalized() if away.length() > 1.0 else Vector2.UP
 		p.vel = Vector2(dir.x * force * randf_range(0.5, 1.1) + randf_range(-50.0, 50.0),
 				-force * randf_range(0.45, 0.95) + minf(dir.y, 0.0) * force * 0.3)
 		p.spin = randf_range(-12.0, 12.0)
 		p.floor_y = base.y + randf_range(FLOOR.x, FLOOR.y)
-		p.scale = Vector2.ONE * Decoration.HUT_SCALE
+		p.scale = Vector2.ONE * size
 		if burnt > 0.0:
 			p.self_modulate = Color.WHITE.lerp(C_BURNT, burnt * randf_range(0.6, 1.0))
 		p.z_index = 10   # Volando, por encima de todo (como los cocos)
-		parent.add_child(p)
+		d.get_parent().add_child(p)
 		p.global_position = at
-	dust(parent, base, Decoration.hut_straw(h.variant), 26, 260.0)
-	dust(parent, base, Color(0.93, 0.83, 0.6, 0.8), 20, 160.0)   # Arena
 
 ## Un pedacito de la choza en at (en sus medidas, respecto a la base: burst lo pone en su lugar).
 static func _piece(k: Kind, at: Vector2, sz: Vector2, col: Color) -> HutDebris:
@@ -209,3 +226,12 @@ func _draw() -> void:
 			Decoration._bone(self, Vector2(-half, 0), Vector2(half, 0), ink, Decoration.HUT_BONE_W)
 		Kind.SIGN:
 			Decoration._paint_hut_sign(self, label, ink, 0.0)
+		Kind.STONE:
+			var pts := PackedVector2Array([Vector2(-hx, hy * 0.4), Vector2(-hx * 0.6, -hy), Vector2(hx * 0.5, -hy * 0.8), Vector2(hx, 0),
+					Vector2(hx * 0.4, hy), Vector2(-hx * 0.5, hy)])
+			draw_colored_polygon(pts, color)
+			draw_line(Vector2(-hx * 0.5, -hy * 0.7), Vector2(hx * 0.4, -hy * 0.55), color.lightened(0.2), 1.0)
+			pts.append(pts[0])
+			draw_polyline(pts, ink, 1.0, true)
+		Kind.HEAD:
+			Statue.paint_head(self, Vector2(0, 58), 0.0)
