@@ -5,7 +5,8 @@ class_name Hut
 ## adentro (con la puerta iluminada y unas zetas saliendo del techo) y de día entran cada tanto a
 ## descansar; las parejas que están adentro juntas cada tanto tienen un bebé (ver _try_birth).
 ## Arriba de la puerta tienen un cartel con el nombre que les pone el jugador (ver hut_name y
-## HutCard), y el meteorito, el rayo y el tornado las rompen en pedacitos (ver smash).
+## HutCard). La recién comprada es una obra que levantan los aldeanos entre varios (ver start_building
+## y VillagerBuild); hasta que la terminan no vive nadie. El meteorito, el rayo y el tornado las rompen en pedacitos (ver smash).
 
 ## Los que viven ahí (ver residents), y una pareja que está adentro junta cada tanto tiene un
 ## bebé, si hay lugar en la choza y en la isla.
@@ -14,6 +15,9 @@ const BIRTH_CHECK := 4.0            # Cada cuánto se fija
 const BIRTH_CHANCE := 0.2           # Y la probabilidad cada vez
 const LIGHT_SCALE := 0.5            # La luz de la puerta, de noche (más chica que la de la antorcha)
 const LIGHT_ENERGY := 0.9
+## La obra: lo que tarda uno solo en levantarla, y dónde se paran los que la levantan (desde la base)
+const BUILD_TIME := 40.0
+const SPOTS: Array[Vector2] = [Vector2(-72, 5), Vector2(72, 5), Vector2(-64, -17), Vector2(64, -17)]
 const NAME_MAX := 14                # Letras del nombre del cartel
 
 ## Lo que dice el cartel (lo escribe el jugador, ver HutCard).
@@ -21,6 +25,12 @@ var hut_name := "":
 	set(v):
 		hut_name = v
 		queue_redraw()
+var built := 1.0:           # 0 recién empezada .. 1 terminada
+	set(b):
+		built = clampf(b, 0.0, 1.0)
+		_fruit_size.assign([built])   # (Para el dibujo, ver Decoration.paint)
+		queue_redraw()
+var _spots := {}            # Lugar (índice de SPOTS) -> el que está construyendo ahí (o va yendo)
 var _glow := 0.0            # La puerta iluminada (alguien adentro, de noche)
 var _door_light: PointLight2D
 var _sleepers := 0          # Los que están adentro
@@ -29,6 +39,7 @@ var _hud: HUD               # Para saber si tiene el cartel abierto
 
 func _init() -> void:
 	kind = "hut"
+	built = 1.0
 
 func _ready() -> void:
 	super()
@@ -73,6 +84,60 @@ func _draw_over() -> void:
 		tri.append(tri[0])
 		draw_polyline(tri, NameTag.C_OUTLINE, 2.0, true)
 
+# ---- La obra (ver VillagerBuild) ----
+## Recién comprada: hay que levantarla.
+func start_building() -> void:
+	built = 0.0
+
+func done() -> bool:
+	return built >= 1.0
+
+## Está en obra, en su lugar (no la están moviendo ni la quitaron).
+func needs_work() -> bool:
+	return not done() and is_in_group("hut") and not moving and not is_queued_for_deletion()
+
+static func any_unfinished(tree: SceneTree) -> bool:
+	return tree.get_nodes_in_group("hut").any(func(h: Hut) -> bool: return not h.done())
+
+## Dónde se para v (su centro) para construir desde el lugar i.
+func stand_at(i: int, v: Villager) -> Vector2:
+	return door() + SPOTS[i] - Vector2(0, (Villager.FEET - 2.0) * v.scale.y)
+
+## El lugar libre que le queda más cerca a v, o -1 (los que quedan afuera de la isla no cuentan).
+func free_spot(v: Villager) -> int:
+	var best := -1
+	var best_d := INF
+	for i in SPOTS.size():
+		var at := stand_at(i, v)
+		if is_instance_valid(_spots.get(i)) or (v.island_poly.size() > 0 and not Geometry2D.is_point_in_polygon(at, v.island_poly)):
+			continue
+		var d := at.distance_to(v.global_position)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+func take_spot(i: int, v: Villager) -> void:
+	_spots[i] = v
+
+func leave_spot(v: Villager) -> void:
+	for i: int in _spots.keys():
+		if is_same(_spots[i], v):
+			_spots.erase(i)
+
+func builders() -> Array[Villager]:
+	var out: Array[Villager] = []
+	for v: Variant in _spots.values():
+		if is_instance_valid(v):
+			out.append(v)
+	return out
+
+## Un martillazo: avanza un poco.
+func hammer() -> void:
+	built += VillagerBuild.CYCLE / BUILD_TIME
+	if done() and is_inside_tree():
+		HutDebris.dust(get_parent(), door(), Decoration.hut_straw(variant), 18, 140.0)
+
 ## El piso frente a la puerta, donde entra y sale el que vive ahí.
 func door() -> Vector2:
 	return global_position + Vector2(0, LIFT)
@@ -106,8 +171,10 @@ func residents() -> Array[Villager]:
 			out.append(v)
 	return out
 
-## Cuántos más entran.
+## Cuántos más entran (en obra, nadie).
 func free_beds() -> int:
+	if not done():
+		return 0
 	return BEDS - residents().size()
 
 ## La puerta se ilumina de noche si hay alguien adentro, y cada tanto se fija si la

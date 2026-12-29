@@ -432,7 +432,8 @@ static func bent_top(v: float, bend: float) -> Vector2:
 ## la transformación del lienzo (ver draw_set_transform): no hace falta poner otra antes.
 ## "fruit" es el tamaño (0..1) de cada coco de la palmera o baya del arbusto (vacío: todos
 ## grandes, como en la tienda); "lit", cuánto está prendida la antorcha (o iluminada la puerta
-## de la choza, o regada la huerta, donde "fruit" es cuánto creció cada planta); "label", lo que dice el cartel de la choza (vacío: el cartel en blanco); "wind",
+## de la choza, o regada la huerta, donde "fruit" es cuánto creció cada planta; en la choza es
+## uno solo, hasta dónde llegó la obra); "label", lo que dice el cartel de la choza (vacío: el cartel en blanco); "wind",
 ## para la palmera y el arbusto, cuánto los dobla el viento y el temblor de las hojas.
 static func paint(ci: CanvasItem, k: String, v: float, t: float, fruit: Array[float] = ALL_FRUIT, lit := 1.0, label := "",
 		at := Vector2.ZERO, size := 1.0, wind := Vector2.ZERO) -> void:
@@ -457,7 +458,7 @@ static func paint(ci: CanvasItem, k: String, v: float, t: float, fruit: Array[fl
 		"rock": _paint_rock(ci, v)
 		"torch": _paint_torch(ci, t, lit)
 		"campfire": _paint_campfire(ci, t, lit)
-		"hut": _paint_hut(ci, v, t, lit, label)
+		"hut": _paint_hut(ci, v, t, lit, label, 1.0 if fruit.is_empty() else fruit[0])
 		"altar": _paint_altar(ci, t, lit)
 
 static func _paint_palm(ci: CanvasItem, v: float, t: float, nuts: Array[float], wind: Vector2) -> void:
@@ -559,19 +560,25 @@ static func _paint_rock(ci: CanvasItem, v: float) -> void:
 
 ## Choza de cañas de bambú con techo de paja (con hojas encima y dos huesos cruzados en la
 ## punta), la puerta con su marco de madera y arriba de ella el cartel, que dice label.
-## glow: la puerta iluminada (0..1), de noche con alguien adentro.
-static func _paint_hut(ci: CanvasItem, v: float, t: float, glow: float, label: String) -> void:
+## glow: la puerta iluminada (0..1), de noche con alguien adentro. built (0..1): hasta dónde llegó la
+## obra (ver Hut.start_building): primero los postes, después las cañas una por una, la puerta, los
+## tirantes del techo y la paja, de abajo para arriba; al final las hojas, los huesos y el cartel.
+static func _paint_hut(ci: CanvasItem, v: float, t: float, glow: float, label: String, built := 1.0) -> void:
 	var ink := C_HUT_INK
 	var wood := C_HUT_WOOD
 	var w := HUT_WALL.x
 	var h := HUT_WALL.y
 	# Las paredes: cañas paradas, cada una con sus nudos, y postes en las esquinas
 	var post := 5.0
-	ci.draw_rect(Rect2(-w, -h, w * 2.0, h), Color(0.34, 0.2, 0.09))   # Lo que se ve entre caña y caña
-	var cane := hut_cane(v)
 	var canes := HUT_CANES
+	var up := canes if built >= 1.0 else floori(smoothstep(0.12, 0.5, built) * canes + 0.01)   # Las cañas ya puestas
+	if built < 1.0:
+		_paint_hut_works(ci, built, ink)
+	if up > 0:   # Lo que se ve entre caña y caña
+		ci.draw_rect(Rect2(-w, -h, w * 2.0 if up == canes else post + (w - post) * 2.0 * up / canes, h), Color(0.34, 0.2, 0.09))
+	var cane := hut_cane(v)
 	var cw := (w - post) * 2.0 / canes
-	for i in canes:
+	for i in up:
 		var x := -w + post + cw * i
 		var c := cane if i % 2 == 0 else cane.darkened(0.08)
 		ci.draw_rect(Rect2(x + 0.5, -h, cw - 1.0, h), c)
@@ -581,9 +588,14 @@ static func _paint_hut(ci: CanvasItem, v: float, t: float, glow: float, label: S
 			ci.draw_line(Vector2(x + 0.5, y), Vector2(x + cw - 0.5, y), c.darkened(0.3), 1.0)
 			y -= 11.0
 	for x: float in [-w, w - post]:
-		ci.draw_rect(Rect2(x, -h, post, h), wood)
-		ci.draw_rect(Rect2(x, -h, post, h), ink, false, 1.0)
-	ci.draw_rect(Rect2(-w, -h, w * 2.0, h), ink, false, 1.2)
+		var tall := h if built >= 1.0 else h * clampf((built - (0.02 if x < 0.0 else 0.07)) / 0.05, 0.0, 1.0)
+		if tall > 0.0:
+			ci.draw_rect(Rect2(x, -tall, post, tall), wood)
+			ci.draw_rect(Rect2(x, -tall, post, tall), ink, false, 1.0)
+	if up == canes:
+		ci.draw_rect(Rect2(-w, -h, w * 2.0, h), ink, false, 1.2)
+	if built < 0.55:
+		return
 	# La puerta: un hueco oscuro que de noche, con alguien adentro, se ilumina; con su marco
 	var dw := HUT_DOOR.x
 	var dh := HUT_DOOR.y
@@ -598,25 +610,34 @@ static func _paint_hut(ci: CanvasItem, v: float, t: float, glow: float, label: S
 	ci.draw_rect(lintel, ink, false, 1.0)
 	# El techo de paja: baja de la punta un poco abombado y termina en flecos
 	var straw := hut_straw(v)
+	var bare := 1.0 - smoothstep(0.62, 0.92, built)   # Lo que le falta de paja, desde la punta (0: nada)
+	if bare > 0.0:
+		for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:   # Los tirantes, que después tapa la paja
+			ci.draw_line(Vector2(x * (HUT_EAVE.x - 3.0), HUT_EAVE.y), Vector2(x * 3.0, HUT_TOP), ink, 3.4, true)
+			ci.draw_line(Vector2(x * (HUT_EAVE.x - 3.0), HUT_EAVE.y), Vector2(x * 3.0, HUT_TOP), wood.lightened(0.1), 2.0, true)
+	if bare > 0.97:
+		return
 	var roof := PackedVector2Array()
 	for i in 9:   # De la punta al alero de la izquierda...
-		var s := i / 8.0
+		var s := lerpf(bare, 1.0, i / 8.0)
 		roof.append(Vector2(-lerpf(3.0, HUT_EAVE.x, s), lerpf(HUT_TOP, HUT_EAVE.y, pow(s, 1.25))))
 	var fringe := 15
 	for i in range(1, fringe):   # ...los flecos...
 		var tip := 2.0 + 2.5 * fposmod(i * 0.61 + v * 3.0, 1.0)
 		roof.append(Vector2(lerpf(-HUT_EAVE.x, HUT_EAVE.x, float(i) / fringe), HUT_EAVE.y + (tip if i % 2 == 1 else -1.5)))
 	for i in range(8, -1, -1):   # ...y del alero de la derecha a la punta
-		var s := i / 8.0
+		var s := lerpf(bare, 1.0, i / 8.0)
 		roof.append(Vector2(lerpf(3.0, HUT_EAVE.x, s), lerpf(HUT_TOP, HUT_EAVE.y, pow(s, 1.25))))
 	ci.draw_colored_polygon(roof, straw)
 	for i in 11:   # Las pajas
 		var s := lerpf(-1.0, 1.0, i / 10.0)
 		var bottom := Vector2(s * (HUT_EAVE.x - 5.0), HUT_EAVE.y - 1.0)
-		var top := Vector2(s * 3.0, HUT_TOP + 3.0).lerp(bottom, 0.1 + 0.25 * fposmod(i * 0.53 + v, 1.0))
+		var top := Vector2(s * 3.0, HUT_TOP + 3.0).lerp(bottom, maxf(0.1 + 0.25 * fposmod(i * 0.53 + v, 1.0), pow(bare, 1.25)))
 		ci.draw_line(top, bottom, straw.darkened(0.2), 1.0, true)
 	roof.append(roof[0])
 	ci.draw_polyline(roof, ink, 1.2, true)
+	if built < 0.96:
+		return
 	# Hojas sueltas encima de la paja
 	for i in HUT_LEAVES.size():
 		_leaf(ci, Vector2(HUT_LEAVES[i].x, HUT_LEAVES[i].y), HUT_LEAVES[i].z, leaf_color(i), ink)
@@ -629,6 +650,26 @@ static func _paint_hut(ci: CanvasItem, v: float, t: float, glow: float, label: S
 		for i in 3:
 			var k := fposmod(t * 0.25 + i / 3.0, 1.0)
 			ci.draw_circle(Vector2(-12.0 + sin(k * 5.0 + i) * 3.0, HUT_TOP + 4.0 - k * 22.0), 2.5 + k * 3.0, Color(0.85, 0.85, 0.9, 0.35 * glow * (1.0 - k)), true, -1.0, true)
+
+## Lo que hay en el piso mientras la levantan: las estacas con el hilo que marcan dónde va, y el montón
+## de cañas al costado, que se va gastando.
+static func _paint_hut_works(ci: CanvasItem, built: float, ink: Color) -> void:
+	var a := HUT_WALL.x + 2.0
+	var corners: Array[Vector2] = [Vector2(-a, 1), Vector2(-a + 7.0, -13), Vector2(a - 7.0, -13), Vector2(a, 1)]
+	if built < 0.5:
+		var rope := PackedVector2Array()
+		for c in corners:
+			rope.append(c + Vector2(0, -4))
+		rope.append(rope[0])
+		ci.draw_polyline(rope, Color(0.95, 0.9, 0.75), 0.9, true)
+		for c in corners:
+			ci.draw_line(c, c + Vector2(0, -6), ink, 3.0, true)
+			ci.draw_line(c, c + Vector2(0, -5.5), C_HUT_WOOD.lightened(0.2), 1.6, true)
+	var left := ceili((1.0 - built) * 6.0)
+	for i in left:
+		var at := Vector2(-14.0 + (i % 3) * 1.5, 7.0 - i * 2.6 + (i % 2) * 0.6)
+		ci.draw_line(at, at + Vector2(30, 0), ink, 3.6, true)
+		ci.draw_line(at + Vector2(0.6, 0), at + Vector2(29.4, 0), hut_cane(i * 0.2), 2.4, true)
 
 ## Las cañas y la paja de cada choza son un poco distintas (v: su variante).
 static func hut_cane(v: float) -> Color:

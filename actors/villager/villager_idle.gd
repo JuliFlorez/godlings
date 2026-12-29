@@ -14,11 +14,11 @@ class_name VillagerIdle
 ## Y llorando en la tumba de alguien que quería (ver VillagerGrief): al quedarse quieto, capaz que
 ## va (ver start), y se arrodilla al lado de la tumba.
 ## Y los juegos de los chicos (la mancha, el castillo de arena, chapotear; ver VillagerPlay), y trabajar en la huerta (ver
-## VillagerFarm).
+## VillagerFarm) o en la obra de una choza (ver VillagerBuild).
 ## Es una parte del aldeano (Villager la crea en _init): v es él. No se guarda.
 
 enum Act { NONE, SIT, SULK, STRETCH, YAWN, SCRATCH, GAZE, WAVE, DANCE, CHEER, DUCK, FISH, MOURN,
-		TAG_IT, TAG_RUN, BUILD, SPLASH, WATER, PICK }
+		TAG_IT, TAG_RUN, BUILD, SPLASH, WATER, PICK, HAMMER }
 
 ## Lo que dura cada uno (los que se repiten, entre x e y segundos), sin contar lo que tarda en
 ## terminar (OUTRO: levantarse, bajar los brazos).
@@ -33,6 +33,7 @@ const TIME := {
 	Act.TAG_IT: Vector2(3.0, 3.0), Act.TAG_RUN: Vector2(3.0, 3.0), Act.BUILD: Vector2(5.0, 5.0),
 	Act.SPLASH: Vector2(4.0, 4.0),
 	Act.WATER: Vector2(2.0, 2.0), Act.PICK: Vector2(1.3, 1.3),   # (Los de la huerta, lo que diga VillagerFarm)
+	Act.HAMMER: Vector2(5.0, 5.0),   # (Hasta que se termine la obra: ver VillagerBuild)
 }
 const OUTRO := { Act.SIT: 0.6, Act.SULK: 0.7, Act.GAZE: 0.45, Act.DANCE: 0.4, Act.MOURN: 1.3,
 		Act.BUILD: 0.5, Act.SPLASH: 0.3 }
@@ -294,11 +295,15 @@ func _can_react() -> bool:
 
 ## Una palmada (festejando).
 func _clap() -> void:
+	sound(v, VillagerSounds.clap(), CLAP_DB, randf_range(0.9, 1.12))
+
+## Un ruido suelto que hace who.
+static func sound(who: Villager, stream: AudioStream, db: float, pitch: float) -> void:
 	var p := AudioStreamPlayer.new()
-	p.stream = VillagerSounds.clap()
-	p.volume_db = CLAP_DB
-	p.pitch_scale = randf_range(0.9, 1.12)
-	v.add_child(p)
+	p.stream = stream
+	p.volume_db = db
+	p.pitch_scale = pitch
+	who.add_child(p)
 	p.play()
 	p.finished.connect(p.queue_free)
 

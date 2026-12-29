@@ -94,10 +94,14 @@ func _setup() -> void:
 			p.unlocked = true
 		Game.add_offerings(5000)
 		Game.add_sacrifices(50)
+		var first_hut := true
 		for kind: String in ["hut", "hut", "hut", "torch", "campfire", "garden", "berries", "palm", "altar"]:
 			var d := Decoration.make(kind)
 			_world.props.add_child(d)
 			d.global_position = _world._island_point()
+			if d is Hut and first_hut:
+				(d as Hut).start_building()   # Una, para que la levanten
+				first_hut = false
 			if d is Campfire:
 				(d as Campfire).hang_fish()   # Para que a la noche haya qué cocinar
 			if d is Garden:   # Con algo maduro, algo a medio crecer y lugar para sembrar

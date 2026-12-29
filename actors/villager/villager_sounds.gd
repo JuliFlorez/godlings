@@ -11,6 +11,7 @@ static var _cough: AudioStreamWAV
 static var _burst: AudioStreamWAV
 static var _punch: AudioStreamWAV
 static var _claps: Array[AudioStreamWAV] = []
+static var _knock: AudioStreamWAV
 static var _splash: AudioStreamWAV
 
 ## Un bla-bla al azar de los que hay (son varios, así no suenan todos iguales).
@@ -57,6 +58,12 @@ static func clap() -> AudioStreamWAV:
 			_claps.append(_make_clap())
 	return _claps.pick_random()
 
+## Un martillazo en la madera (ver VillagerBuild).
+static func knock() -> AudioStreamWAV:
+	if _knock == null:
+		_knock = _make_knock()
+	return _knock
+
 ## La lanza que entra al agua.
 static func splash() -> AudioStreamWAV:
 	if _splash == null:
@@ -64,6 +71,17 @@ static func splash() -> AudioStreamWAV:
 	return _splash
 
 # ---- Cómo suenan ----
+## Madera contra madera: dos tonos huecos que se apagan enseguida, con un chasquido al principio.
+static func _make_knock() -> AudioStreamWAV:
+	var rate := 22050
+	var buf := PackedFloat32Array()
+	buf.resize(int(rate * 0.12))
+	for i in buf.size():
+		var t := float(i) / rate
+		buf[i] = (sin(TAU * 420.0 * t) + 0.5 * sin(TAU * 1130.0 * t)) * exp(-t * 55.0) \
+				+ randf_range(-0.6, 0.6) * exp(-t * 400.0)
+	return Synth.wav(buf, rate, 0.8)
+
 ## Una piña: un golpe seco y grave, con un chasquido al principio.
 static func _make_punch() -> AudioStreamWAV:
 	var rate := 22050

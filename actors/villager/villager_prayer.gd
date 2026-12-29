@@ -99,7 +99,7 @@ func update(dt: float) -> void:
 func _can_ask() -> bool:
 	return v.is_idle() and not v.on_fire and not v.is_scared() and v.faith >= VillagerFaith.BELIEVES_AT \
 			and not v._fish.busy() and not v._grief.busy() and not v._camp.busy() \
-			and not v._farm.busy()
+			and not v.working()
 
 ## Le pide algo ya, si tiene qué y no hay muchos pidiendo. force: aunque haya muchos (la consola
 ## de trucos). true si pidió.
@@ -130,8 +130,9 @@ func _options() -> Array:
 		out.append([Ask.FOOD, 0])
 	if _ill(v):
 		out.append([Ask.CURE, 0])
-	# Una casa, si en la isla hay chozas y no le quedó lugar en ninguna (sin chozas nadie extraña una)
-	if not v.has_home() and not v.get_tree().get_nodes_in_group("hut").is_empty() and v._home._free_hut(1) == null:
+	# Una casa, si en la isla hay chozas (y ninguna en obra) y no le quedó lugar en ninguna (sin chozas nadie extraña una)
+	if not v.has_home() and not v.get_tree().get_nodes_in_group("hut").is_empty() and v._home._free_hut(1) == null \
+			and not Hut.any_unfinished(v.get_tree()):
 		out.append([Ask.HOME, 0])
 	var loved: Array[Villager] = []
 	var enemies: Array[Villager] = []

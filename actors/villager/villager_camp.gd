@@ -73,7 +73,7 @@ func _wants() -> bool:
 	return _cool <= 0.0 and _calm() and v.food == null and v.hunger < VillagerHunger.HUNGRY_AT \
 			and v.tiredness < TOO_TIRED and v.flu != VillagerFlu.Stage.SICK and not v.spore_shows() \
 			and not v._fish.busy() and not v._grief.busy() and not v._play.busy() \
-			and not v._farm.busy() and Campfire.evening(_sky())
+			and not v.working() and Campfire.evening(_sky())
 
 ## En la isla, sin nada que lo apure.
 func _calm() -> bool:

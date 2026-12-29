@@ -118,7 +118,7 @@ func update(dt: float) -> void:
 		State.GOING:
 			if not v.is_alive() or not v.is_idle() or v.chat_with != null or v.food != null or v.going_home \
 					or v.on_fire or v.is_scared() or v.is_zombie() or v._flee > 0.0 or v._scram > 0.0 \
-					or v._fish.busy() or v._farm.busy():
+					or v._fish.busy() or v.working():
 				cancel()
 		State.MOURNING:
 			var idle := v._idle

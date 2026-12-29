@@ -61,7 +61,7 @@ func starving() -> bool:
 func wants_food() -> bool:
 	return food == null and v.chat_with == null and v.is_idle() and not v.on_fire and _food_cooldown <= 0.0 \
 			and hunger >= SNACK_AT and not v.going_home and not v.is_zombie() and not v._fish.busy() \
-			and not v._farm.busy()
+			and not v.working()
 
 ## Comió: se le va el hambre.
 func feed(amount: float) -> void:

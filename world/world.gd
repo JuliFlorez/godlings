@@ -748,6 +748,8 @@ func save_game() -> void:
 			var entry := {"kind": d.kind, "pos": placer.resting_position(d), "variant": d.variant}
 			if d is Hut and (d as Hut).hut_name != "":
 				entry.name = (d as Hut).hut_name   # Lo que dice el cartel de la choza
+			if d is Hut and not (d as Hut).done():
+				entry.built = (d as Hut).built   # En obra: hasta dónde llegó
 			if d.stains > 0:
 				entry.stains = d.stains   # La sangre del altar
 			if d is Campfire:
@@ -826,6 +828,7 @@ func _load_game() -> bool:
 		deco.variant = d.get("variant", deco.variant)   # Después de _ready, que elige una al azar
 		if deco is Hut:
 			(deco as Hut).hut_name = d.get("name", "")
+			(deco as Hut).built = d.get("built", 1.0)
 		deco.stains = d.get("stains", 0)
 		if deco is Campfire:
 			for i: int in d.get("fish", 0):

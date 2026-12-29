@@ -72,6 +72,12 @@ static func burst(h: Hut, from: Vector2, force: float, burnt := 0.0) -> void:
 	var board := _piece(Kind.SIGN, Vector2(0, Decoration.HUT_SIGN_Y), Vector2.ZERO, Color.WHITE)
 	board.label = h.hut_name
 	pieces.append(board)
+	if not h.done():   # En obra: vuela lo que ya estaba puesto (el cartel, que va al final, todavía no)
+		pieces.erase(board)
+		board.free()
+		pieces.shuffle()
+		while pieces.size() > 34.0 * h.built:
+			pieces.pop_back().free()
 
 	for p in pieces:
 		var at := base + p.position * Decoration.HUT_SCALE
@@ -87,8 +93,8 @@ static func burst(h: Hut, from: Vector2, force: float, burnt := 0.0) -> void:
 		p.z_index = 10   # Volando, por encima de todo (como los cocos)
 		parent.add_child(p)
 		p.global_position = at
-	_dust(parent, base, Decoration.hut_straw(h.variant), 26, 260.0)
-	_dust(parent, base, Color(0.93, 0.83, 0.6, 0.8), 20, 160.0)   # Arena
+	dust(parent, base, Decoration.hut_straw(h.variant), 26, 260.0)
+	dust(parent, base, Color(0.93, 0.83, 0.6, 0.8), 20, 160.0)   # Arena
 
 ## Un pedacito de la choza en at (en sus medidas, respecto a la base: burst lo pone en su lugar).
 static func _piece(k: Kind, at: Vector2, sz: Vector2, col: Color) -> HutDebris:
@@ -99,7 +105,7 @@ static func _piece(k: Kind, at: Vector2, sz: Vector2, col: Color) -> HutDebris:
 	p.color = col
 	return p
 
-static func _dust(parent: Node, at: Vector2, col: Color, amount: int, speed: float) -> void:
+static func dust(parent: Node, at: Vector2, col: Color, amount: int, speed: float) -> void:
 	var p := CPUParticles2D.new()
 	p.one_shot = true
 	p.explosiveness = 0.9

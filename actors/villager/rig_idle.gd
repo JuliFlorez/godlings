@@ -79,6 +79,8 @@ const BUILD_PAT := 3.2        # ...dando palmaditas, tantas por segundo
 # En la huerta (ver VillagerFarm): regando, la calabaza en la mano de adelante, inclinada
 const GOURD_ARM := 0.12
 const GOURD_POUR := 0.95
+# Construyendo (ver VillagerBuild): cómo lleva el palo yendo para la obra
+const POLE_CARRY := -0.35
 const SPLASH_HOP := 38.0      # Chapoteando: saltos (uno cada VillagerPlay.SPLASH_EVERY)
 
 var r: VillagerRig
@@ -116,6 +118,9 @@ var _want_both := false
 var _spear_angle := SPEAR_CARRY
 var _spear_thrust := 0.0       # Lo que la empuja a lo largo (px de la imagen)
 var _spear: Spear
+var _mallet_angle := 0.0
+var _mallet: Mallet
+var _mallet_on := 0.0          # 0 no la tiene .. 1 en la mano
 var _gourd_angle := 0.0
 var _gourd: Gourd
 var _gourd_on := 0.0           # 0 no la tiene .. 1 en la mano
@@ -230,6 +235,7 @@ func _reset() -> void:
 	_spear_angle = SPEAR_CARRY
 	_spear_thrust = 0.0
 	_gourd_angle = 0.0
+	_mallet_angle = 0.0
 	_want_behind = false
 
 func _pose(i: VillagerIdle) -> void:
@@ -271,6 +277,8 @@ func _pose(i: VillagerIdle) -> void:
 			_water(i)
 		VillagerIdle.Act.PICK:
 			_pick(i.t)
+		VillagerIdle.Act.HAMMER:
+			_hammer(i)
 
 ## Se sienta en la arena: se agacha un poco, se deja caer (rebota apenas) y se queda sentado
 ## con las piernas abiertas, cambiando cada tanto de las manos en el regazo a los brazos sueltos,
@@ -682,11 +690,45 @@ func _pick(t: float) -> void:
 	_head_drop = _k(t, [Vector2(0.0, 0.0), Vector2(0.35, 8.0), Vector2(at + 0.14, -4.0), Vector2(at + 0.5, 0.0)])
 	_smile = _k(t, [Vector2(at - 0.05, 0.2), Vector2(at + 0.14, 1.0)])
 
-## Lo que lleva en la mano: la lanza o la calabaza. Va después de la simulación (ver
+## Martilla (ver VillagerBuild): sube la maza para atrás, estirándose, y la baja de golpe (pega en
+## HIT_AT); rebota apenas y vuelve a subir. Cada tanto ladea la cabeza para ver cómo va.
+func _hammer(i: VillagerIdle) -> void:
+	_arm_k = ARM_K * 1.6
+	var c := fposmod(i.t, VillagerBuild.CYCLE)
+	var hit := VillagerBuild.HIT_AT
+	var end := VillagerBuild.CYCLE
+	_arm_r = _k(c, [Vector2(0.0, 0.3), Vector2(hit - 0.14, -0.75), Vector2(hit, 0.5), Vector2(hit + 0.1, 0.4), Vector2(end, 0.3)])
+	_mallet_angle = _k(c, [Vector2(0.0, -0.3), Vector2(hit - 0.14, -1.9), Vector2(hit, 0.25), Vector2(hit + 0.1, 0.0), Vector2(end, -0.3)])
+	_arm_l = _k(c, [Vector2(0.0, 0.9), Vector2(hit - 0.14, 0.6), Vector2(hit, 1.1), Vector2(end, 0.9)])
+	_lean = _k(c, [Vector2(0.0, 0.04), Vector2(hit - 0.14, -0.08), Vector2(hit, 0.14), Vector2(end, 0.04)])
+	_rise = _k(c, [Vector2(0.0, 0.0), Vector2(hit - 0.14, 10.0), Vector2(hit, -10.0), Vector2(end, 0.0)])
+	_head_tilt = 0.08 * sin(i.t * 0.9 + i.vary)
+	_mouth = _k(c, [Vector2(hit - 0.1, 0.0), Vector2(hit, 0.25), Vector2(hit + 0.2, 0.0)])
+	_smile = 0.6
+
+## Lo que lleva en la mano: la lanza, la calabaza o la maza. Va después de la simulación (ver
 ## VillagerRig._process), con la mano ya en su lugar.
 func tools(dt: float) -> void:
 	spear(dt)
 	gourd(dt)
+	mallet(dt)
+
+## La maza (o el palo, yendo para la obra) del que construye (ver Mallet).
+func mallet(dt: float) -> void:
+	var v := r.villager
+	var want := v._build.busy() and v.is_idle() and not v.dead
+	_mallet_on = move_toward(_mallet_on, 1.0 if want else 0.0, SPEAR_SHOW_SPEED * dt)
+	if _mallet_on <= 0.0:
+		if _mallet:
+			_mallet.visible = false
+		return
+	if _mallet == null:
+		_mallet = Mallet.new()
+		r.hip.add_child(_mallet)
+	if want:
+		_mallet.pole = v._build.carrying()
+	var k := smoothstep(0.0, 1.0, w) if _act == VillagerIdle.Act.HAMMER else 0.0
+	_in_hand(_mallet, lerpf(POLE_CARRY, _mallet_angle, k), 0.0, _mallet_on)
 
 ## La calabaza de regar (ver Gourd): colgando de la mano mientras la lleva, e inclinada regando.
 func gourd(dt: float) -> void:

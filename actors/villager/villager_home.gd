@@ -38,7 +38,7 @@ func can_go_home() -> bool:
 	return has_home() and not going_home and v.is_idle() and not v.on_fire and v.food == null \
 			and v.chat_with == null and v._flee <= 0.0 and v._scram <= 0.0 and v.pose == VillagerFaith.Pose.NONE \
 			and v.hunger < VillagerHunger.HUNGRY_AT and not home.moving and not v.is_zombie() \
-			and not v._camp.busy() and not v._farm.busy()
+			and not v._camp.busy() and not v.working()
 
 func go_home() -> void:
 	going_home = true

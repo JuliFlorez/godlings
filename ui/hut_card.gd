@@ -115,12 +115,13 @@ func _update_residents() -> void:
 	var people := hut.residents()
 	people.sort_custom(func(a: Villager, b: Villager): return a.id_number < b.id_number)
 	var key := TranslationServer.get_locale()   # Los que no tienen nombre dicen "N.º" en el idioma
+	key += str(hut.done())
 	for o in people:
 		key += "%d:%s:%s;" % [o.id_number, o.full_name(), o.inside]
 	if key == _residents_key:
 		return
 	_residents_key = key
-	_beds.text = "%d / %d" % [people.size(), Hut.BEDS]
+	_beds.text = "%d / %d" % [people.size(), Hut.BEDS] if hut.done() else tr("En obra")
 	for c in _residents.get_children():
 		c.queue_free()
 	if people.is_empty():

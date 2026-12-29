@@ -337,6 +337,11 @@ var _grief: VillagerGrief
 var _camp: VillagerCamp
 # --- La huerta (ver VillagerFarm): en los ratos libres siembra, riega y cosecha ---
 var _farm: VillagerFarm
+# --- Construir (ver VillagerBuild): levanta con los demás las chozas nuevas ---
+var _build: VillagerBuild
+## Trabajando en la huerta o en una obra (o yendo).
+func working() -> bool:
+	return _farm.busy() or _build.busy()
 # --- Juegos (ver VillagerPlay): de chico juega a la mancha, en la orilla y sigue a sus padres ---
 var _play: VillagerPlay
 
@@ -419,6 +424,7 @@ func _init() -> void:
 	_play = VillagerPlay.new(self)
 	_camp = VillagerCamp.new(self)
 	_farm = VillagerFarm.new(self)
+	_build = VillagerBuild.new(self)
 	_burn = VillagerBurn.new(self)
 	_freeze = VillagerFreeze.new(self)
 	_flu = VillagerFlu.new(self)
@@ -720,6 +726,9 @@ func _walk_ai(dt: float) -> void:
 			return   # Jugando (ver VillagerPlay)
 		if _farm.walk(dt):
 			return   # Trabajando en la huerta, o yendo (ver VillagerFarm)
+		_build.seek(dt)
+		if _build.walk(dt):
+			return   # Construyendo una choza, o yendo (ver VillagerBuild)
 		_camp.seek()
 		if _camp.walk(dt):
 			return   # En la fogata, o yendo (ver VillagerCamp)
@@ -2045,6 +2054,7 @@ func _process(dt: float) -> void:
 	_play.update(dt)
 	_camp.update(dt)
 	_farm.update(dt)
+	_build.update(dt)
 	_update_wards(dt)
 	_update_waterline()
 	_scared = maxf(0.0, _scared - dt)

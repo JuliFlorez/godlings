@@ -130,6 +130,8 @@ func _place() -> void:
 		stop()
 		return
 	var d := Decoration.make(kind)
+	if d is Hut:
+		(d as Hut).start_building()   # La levantan los aldeanos (ver VillagerBuild)
 	props.add_child(d)
 	d.global_position = pos
 	_puff(pos + Vector2(0, Decoration.LIFT))
