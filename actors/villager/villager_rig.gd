@@ -502,7 +502,7 @@ func _process(dt: float) -> void:
 	_prev_vel = vel
 	_acc = _acc.lerp(acc.limit_length(MAX_ACC), 0.3)
 	if _zap_pose() or _frozen_pose():
-		_idle.spear(dt)
+		_idle.tools(dt)
 		return
 
 	var ragdoll := villager.dragging or villager.falling or villager.in_water or villager.eaten or villager.dead \
@@ -688,7 +688,7 @@ func _process(dt: float) -> void:
 			j.vel = -absf(j.vel) * 0.25
 
 	_apply()
-	_idle.spear(dt)   # Ya con la mano en su lugar
+	_idle.tools(dt)   # Ya con la mano en su lugar
 
 ## Con la espora, tics: sacudones de la cabeza y los brazos, cada vez más seguidos y más fuertes
 ## (brotando ya no: está duro).

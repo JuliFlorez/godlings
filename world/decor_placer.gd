@@ -292,6 +292,7 @@ func _remove(d: Decoration) -> void:
 	# Fuera de Props: ya no cuenta para el espacio libre ni se puede volver a agarrar (ni
 	# comerle las bayas)
 	d.remove_from_group("berry_bush")
+	d.remove_from_group("garden")   # Los que la trabajaban la dejan (ver VillagerFarm)
 	d.remove_from_group("hut")   # Los que vivían ahí se quedan sin casa (ver VillagerHome.has_home)
 	d.remove_from_group("campfire")   # Los que estaban en la ronda se van (ver VillagerCamp)
 	d.remove_from_group("altar")   # Si estaban sacrificando a alguien, se salva (ver Altar)

@@ -752,6 +752,8 @@ func save_game() -> void:
 				entry.stains = d.stains   # La sangre del altar
 			if d is Campfire:
 				entry.fish = (d as Campfire).roasts().size()   # Los peces que le trajeron
+			if d is Garden:
+				entry.garden = (d as Garden).to_dict()   # Lo plantado, el agua y el canasto
 			decorations.append(entry)
 	var graves := []
 	for g: Grave in get_tree().get_nodes_in_group("grave"):
@@ -828,6 +830,8 @@ func _load_game() -> bool:
 		if deco is Campfire:
 			for i: int in d.get("fish", 0):
 				(deco as Campfire).hang_fish()
+		if deco is Garden:
+			(deco as Garden).from_dict(d.get("garden", {}))
 		decos.append(deco)
 	for d: Dictionary in cfg.get_value("island", "graves", []):
 		var grave := Grave.from_dict(d)

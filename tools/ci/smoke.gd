@@ -85,7 +85,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 ## Lo que tendría un jugador que ya avanzó: la isla grande, todos los poderes, más aldeanos,
-## chozas, una antorcha, una fogata, bayas, una palmera, un altar y devoción de sobra. En la segunda vuelta,
+## chozas, una antorcha, una fogata, una huerta, bayas, una palmera, un altar y devoción de sobra. En la segunda vuelta,
 ## lo que se cargó, y más aldeanos (en la primera se murieron varios).
 func _setup() -> void:
 	if _round == 1:
@@ -94,12 +94,14 @@ func _setup() -> void:
 			p.unlocked = true
 		Game.add_offerings(5000)
 		Game.add_sacrifices(50)
-		for kind: String in ["hut", "hut", "hut", "torch", "campfire", "berries", "palm", "altar"]:
+		for kind: String in ["hut", "hut", "hut", "torch", "campfire", "garden", "berries", "palm", "altar"]:
 			var d := Decoration.make(kind)
 			_world.props.add_child(d)
 			d.global_position = _world._island_point()
 			if d is Campfire:
 				(d as Campfire).hang_fish()   # Para que a la noche haya qué cocinar
+			if d is Garden:   # Con algo maduro, algo a medio crecer y lugar para sembrar
+				(d as Garden).from_dict({"grow": [1.0, 1.0, 0.5, -1.0, -1.0], "stock": 2})
 	Game.fill_devotion()
 	_world.debug_spawn_villagers(12)
 	var vs := _villagers()

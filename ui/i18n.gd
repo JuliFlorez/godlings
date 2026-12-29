@@ -317,6 +317,7 @@ const EN := {
 	"Pescó un pez": "Caught a fish",
 	"Estuvo en la fogata": "Spent time by the campfire",
 	"Comió pescado asado": "Ate roasted fish",
+	"Trabajó en la huerta": "Worked in the garden",
 	"Fue a llorar a una tumba": "Went to cry at a grave",
 	"Jugó a la mancha": "Played tag",
 	"Hizo un castillo de arena": "Built a sand castle",
@@ -413,6 +414,7 @@ const EN := {
 	"Roca": "Rock",
 	"Antorcha": "Torch",
 	"Fogata": "Campfire",
+	"Huerta": "Garden",
 	# Mundo
 	"+%d ofrendas": "+%d offerings",
 	"Desbloqueá la pistola en la tienda": "Unlock the gun in the shop",

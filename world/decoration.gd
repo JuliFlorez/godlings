@@ -1,9 +1,9 @@
 extends Node2D
 class_name Decoration
-## Decoración de la isla (palmera, arbusto de bayas, flores, roca, antorcha, fogata, choza, altar de
+## Decoración de la isla (palmera, arbusto de bayas, huerta, flores, roca, antorcha, fogata, choza, altar de
 ## sacrificios), dibujada por código; se crean con make (la choza es una Hut, con lo suyo: los que
 ## viven ahí, los nacimientos, el cartel y romperse; y la fogata, una Campfire: la ronda de noche y
-## los peces que se cocinan). En el altar se sacrifican aldeanos (ver
+## los peces que se cocinan; y la huerta, una Garden: el maíz y el canasto). En el altar se sacrifican aldeanos (ver
 ## Altar). De noche las antorchas iluminan la isla alrededor (PointLight2D); la lluvia del diluvio
 ## las apaga hasta que para (ver Storm). Las palmeras y los arbustos se mecen con el viento (ver
 ## Wind). A las palmeras les crecen cocos y
@@ -18,6 +18,7 @@ const LIFT := 30.0
 const KINDS := {
 	"palm": {"name": "Palmera", "price": 15, "icon_scale": 0.42},
 	"berries": {"name": "Arbusto de bayas", "price": 20, "icon_scale": 1.3},
+	"garden": {"name": "Huerta", "price": 60, "icon_scale": 0.62},
 	"flowers": {"name": "Flores", "price": 6, "icon_scale": 1.7},
 	"rock": {"name": "Roca", "price": 5, "icon_scale": 1.5},
 	"torch": {"name": "Antorcha", "price": 12, "icon_scale": 0.62},
@@ -67,6 +68,7 @@ var moving := false:        # La están arrastrando a otro lugar
 const HIT_RECTS := {
 	"palm": Rect2(-40, -128, 80, 130),
 	"berries": Rect2(-23, -28, 46, 31),
+	"garden": Rect2(-66, -44, 140, 47),
 	"flowers": Rect2(-15, -20, 30, 23),
 	"rock": Rect2(-21, -22, 42, 25),
 	"torch": Rect2(-12, -78, 24, 81),
@@ -281,6 +283,10 @@ func free_berry() -> int:
 			return i
 	return -1
 
+## Dónde está lo que se come, en el piso (en la huerta, el canasto).
+func fruit_point() -> Vector2:
+	return global_position + Vector2(0, LIFT)
+
 ## Una baya para que se la venga a comer alguien (la reserva), o null si no queda ninguna.
 func pick_berry() -> Food:
 	var i := free_berry()
@@ -399,13 +405,14 @@ func _sign_text() -> String:
 func _draw_over() -> void:
 	pass
 
-## Una decoración nueva de ese tipo (ver KINDS): la choza es una Hut y la fogata, una Campfire; las
-## demás, Decoration.
+## Una decoración nueva de ese tipo (ver KINDS): la choza es una Hut, la fogata, una Campfire y la
+## huerta, una Garden; las demás, Decoration.
 static func make(k: String) -> Decoration:
 	var d: Decoration
 	match k:
 		"hut": d = Hut.new()
 		"campfire": d = Campfire.new()
+		"garden": d = Garden.new()
 		_: d = Decoration.new()
 	d.kind = k
 	return d
@@ -425,12 +432,12 @@ static func bent_top(v: float, bend: float) -> Vector2:
 ## la transformación del lienzo (ver draw_set_transform): no hace falta poner otra antes.
 ## "fruit" es el tamaño (0..1) de cada coco de la palmera o baya del arbusto (vacío: todos
 ## grandes, como en la tienda); "lit", cuánto está prendida la antorcha (o iluminada la puerta
-## de la choza); "label", lo que dice el cartel de la choza (vacío: el cartel en blanco); "wind",
+## de la choza, o regada la huerta, donde "fruit" es cuánto creció cada planta); "label", lo que dice el cartel de la choza (vacío: el cartel en blanco); "wind",
 ## para la palmera y el arbusto, cuánto los dobla el viento y el temblor de las hojas.
 static func paint(ci: CanvasItem, k: String, v: float, t: float, fruit: Array[float] = ALL_FRUIT, lit := 1.0, label := "",
 		at := Vector2.ZERO, size := 1.0, wind := Vector2.ZERO) -> void:
 	ci.draw_set_transform(at, 0.0, Vector2.ONE * size)
-	var shadow: float = {"palm": 20.0, "campfire": 25.0 * CAMPFIRE_SCALE, "hut": 44.0 * HUT_SCALE, "altar": 48.0 * ALTAR_SCALE}.get(k, 14.0)
+	var shadow: float = {"palm": 20.0, "campfire": 25.0 * CAMPFIRE_SCALE, "garden": 62.0, "hut": 44.0 * HUT_SCALE, "altar": 48.0 * ALTAR_SCALE}.get(k, 14.0)
 	ci.draw_colored_polygon(_ellipse(Vector2(0, 2), shadow, 5), Color(0, 0, 0, 0.18))
 	if k == "hut":
 		ci.draw_set_transform(at, 0.0, Vector2.ONE * size * HUT_SCALE)   # La choza, en sus medidas
@@ -445,6 +452,7 @@ static func paint(ci: CanvasItem, k: String, v: float, t: float, fruit: Array[fl
 			var shear := (wind.x + sin(t * 2.6 + wind.y + v * 9.0) * 0.18 * absf(wind.x)) * BUSH_SHEAR
 			ci.draw_set_transform_matrix(Transform2D(Vector2(size, 0), Vector2(-shear, 1) * size, at))
 			_paint_berry_bush(ci, v, fruit)
+		"garden": Garden.paint_bed(ci, t, fruit, lit, wind)
 		"flowers": _paint_flowers(ci, v)
 		"rock": _paint_rock(ci, v)
 		"torch": _paint_torch(ci, t, lit)

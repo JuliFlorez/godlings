@@ -13,11 +13,12 @@ class_name VillagerIdle
 ## Pescando (ver VillagerFish) también es un rato libre: el que lo empieza y lo termina es VillagerFish.
 ## Y llorando en la tumba de alguien que quería (ver VillagerGrief): al quedarse quieto, capaz que
 ## va (ver start), y se arrodilla al lado de la tumba.
-## Y los juegos de los chicos (la mancha, el castillo de arena, chapotear; ver VillagerPlay).
+## Y los juegos de los chicos (la mancha, el castillo de arena, chapotear; ver VillagerPlay), y trabajar en la huerta (ver
+## VillagerFarm).
 ## Es una parte del aldeano (Villager la crea en _init): v es él. No se guarda.
 
 enum Act { NONE, SIT, SULK, STRETCH, YAWN, SCRATCH, GAZE, WAVE, DANCE, CHEER, DUCK, FISH, MOURN,
-		TAG_IT, TAG_RUN, BUILD, SPLASH }
+		TAG_IT, TAG_RUN, BUILD, SPLASH, WATER, PICK }
 
 ## Lo que dura cada uno (los que se repiten, entre x e y segundos), sin contar lo que tarda en
 ## terminar (OUTRO: levantarse, bajar los brazos).
@@ -31,6 +32,7 @@ const TIME := {
 	# (Los de los juegos duran lo que diga VillagerPlay: ver play)
 	Act.TAG_IT: Vector2(3.0, 3.0), Act.TAG_RUN: Vector2(3.0, 3.0), Act.BUILD: Vector2(5.0, 5.0),
 	Act.SPLASH: Vector2(4.0, 4.0),
+	Act.WATER: Vector2(2.0, 2.0), Act.PICK: Vector2(1.3, 1.3),   # (Los de la huerta, lo que diga VillagerFarm)
 }
 const OUTRO := { Act.SIT: 0.6, Act.SULK: 0.7, Act.GAZE: 0.45, Act.DANCE: 0.4, Act.MOURN: 1.3,
 		Act.BUILD: 0.5, Act.SPLASH: 0.3 }
@@ -87,6 +89,8 @@ func start() -> void:
 		return   # Va a llorar a una tumba
 	if v._play.try_start():
 		return   # Se pone a jugar (los chicos)
+	if v._farm.try_start():
+		return   # Se pone a trabajar en la huerta
 	if v._fish.try_fish_for_fire():
 		return   # Va a pescar para la fogata
 	var weights := _weights()
@@ -125,7 +129,7 @@ func fish() -> void:
 	_begin(Act.FISH)
 	length = INF   # (Hasta que saque un pez: lo termina VillagerFish)
 
-## Un juego de chicos (ver VillagerPlay) o algo en la fogata (ver VillagerCamp), que dura how_long (INF: hasta que lo corten).
+## Un juego de chicos (ver VillagerPlay) o algo en la fogata (ver VillagerCamp) o en la huerta (ver VillagerFarm), que dura how_long (INF: hasta que lo corten).
 func play(a: Act, how_long: float) -> void:
 	stop()
 	_begin(a)

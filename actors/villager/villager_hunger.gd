@@ -2,7 +2,7 @@ extends RefCounted
 class_name VillagerHunger
 ## El hambre y la comida: el hambre (0 lleno, 100 la panza vacía) les va subiendo. Con un poco ya
 ## comen lo que tengan cerca, y con hambre de verdad salen a buscar por toda la isla (y lo dicen con
-## un globito): un medio coco tirado, el pan que les tirás o las bayas de un arbusto (ver Food); y si la
+## un globito): un medio coco tirado, el pan que les tirás las bayas de un arbusto o los choclos de la huerta (ver Food); y si la
 ## orilla les queda más cerca, van a pescar (ver VillagerFish).
 ## Muertos de hambre caminan más lento, no rezan, se enojan charlando y te creen cada vez menos; con
 ## la panza vacía aguantan un rato y se mueren. Se ve en el carnet y se guarda.
@@ -60,7 +60,8 @@ func starving() -> bool:
 ## Con hambre (aunque sea un poco), libre y tranquilo en la isla.
 func wants_food() -> bool:
 	return food == null and v.chat_with == null and v.is_idle() and not v.on_fire and _food_cooldown <= 0.0 \
-			and hunger >= SNACK_AT and not v.going_home and not v.is_zombie() and not v._fish.busy()
+			and hunger >= SNACK_AT and not v.going_home and not v.is_zombie() and not v._fish.busy() \
+			and not v._farm.busy()
 
 ## Comió: se le va el hambre.
 func feed(amount: float) -> void:
@@ -135,7 +136,7 @@ func update(dt: float) -> void:
 				v.say(Villager.Bubble.HUNGRY, 1.6, false)
 
 ## Con hambre, busca lo más cerca para comer: algo tirado (un medio coco, el pan que le
-## tiraste) o una baya de un arbusto. Con poca hambre, solo si está cerca.
+## tiraste), una baya de un arbusto o un choclo del canasto de la huerta. Con poca hambre, solo si está cerca.
 func seek_food(dt: float) -> void:
 	if not wants_food():
 		return
@@ -153,8 +154,8 @@ func seek_food(dt: float) -> void:
 			best_d = f.point().distance_to(v.global_position)
 	for node in v.get_tree().get_nodes_in_group("berry_bush"):
 		var b := node as Decoration
-		var d := b.global_position.distance_to(v.global_position)
-		if b.free_berry() >= 0 and d < best_d and not _skipped(b.global_position + Vector2(0, Decoration.LIFT)):
+		var d := b.fruit_point().distance_to(v.global_position)
+		if b.free_berry() >= 0 and d < best_d and not _skipped(b.fruit_point()):
 			bush = b
 			best_d = d
 	# Si la orilla le queda bastante más cerca (o no hay nada), va a pescar (ver VillagerFish)

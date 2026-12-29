@@ -76,6 +76,9 @@ const RUN_RATE := 13.0        # rad/s
 const CHASE_REACH := 0.05     # El que la tiene: el brazo de adelante estirado para tocar
 const BUILD_DROP := 78.0      # Agachado haciendo el castillo...
 const BUILD_PAT := 3.2        # ...dando palmaditas, tantas por segundo
+# En la huerta (ver VillagerFarm): regando, la calabaza en la mano de adelante, inclinada
+const GOURD_ARM := 0.12
+const GOURD_POUR := 0.95
 const SPLASH_HOP := 38.0      # Chapoteando: saltos (uno cada VillagerPlay.SPLASH_EVERY)
 
 var r: VillagerRig
@@ -113,6 +116,9 @@ var _want_both := false
 var _spear_angle := SPEAR_CARRY
 var _spear_thrust := 0.0       # Lo que la empuja a lo largo (px de la imagen)
 var _spear: Spear
+var _gourd_angle := 0.0
+var _gourd: Gourd
+var _gourd_on := 0.0           # 0 no la tiene .. 1 en la mano
 var _spear_on := 0.0           # 0 no la tiene .. 1 en la mano
 var _want_behind := false
 
@@ -223,6 +229,7 @@ func _reset() -> void:
 	_squat = 0.0
 	_spear_angle = SPEAR_CARRY
 	_spear_thrust = 0.0
+	_gourd_angle = 0.0
 	_want_behind = false
 
 func _pose(i: VillagerIdle) -> void:
@@ -260,6 +267,10 @@ func _pose(i: VillagerIdle) -> void:
 			_build(i)
 		VillagerIdle.Act.SPLASH:
 			_splash(i)
+		VillagerIdle.Act.WATER:
+			_water(i)
+		VillagerIdle.Act.PICK:
+			_pick(i.t)
 
 ## Se sienta en la arena: se agacha un poco, se deja caer (rebota apenas) y se queda sentado
 ## con las piernas abiertas, cambiando cada tanto de las manos en el regazo a los brazos sueltos,
@@ -639,9 +650,62 @@ func _splash(i: VillagerIdle) -> void:
 	_mouth = 0.45 * hop * on
 	_smile = 1.0
 
+## Riega (ver VillagerFarm): estira el brazo con la calabaza sobre la planta, la inclina y la pasea
+## mientras cae el agua, mirándola; después la endereza.
+func _water(i: VillagerIdle) -> void:
+	_arm_k = ARM_K
+	var t := i.t
+	var end := VillagerFarm.POUR.y
+	var on := _k(t, [Vector2(0.0, 0.0), Vector2(0.4, 1.0), Vector2(end, 1.0), Vector2(end + 0.3, 0.3)])
+	var pour := _k(t, [Vector2(0.25, 0.0), Vector2(VillagerFarm.POUR.x, 1.0), Vector2(end - 0.1, 1.0), Vector2(end + 0.15, 0.0)])
+	var wave := sin(t * 5.0) * pour
+	_arm_r = lerpf(ARM_REST, GOURD_ARM + 0.08 * wave, on)
+	_arm_l = lerpf(ARM_REST, 1.0, on)
+	_len_r = 1.0 + 0.1 * on
+	_gourd_angle = GOURD_POUR * pour + 0.06 * wave
+	_lean = 0.1 * on
+	_head_drop = 8.0 * on
+	_head_tilt = 0.05 * wave
+	_smile = 0.7
+
+## Cosecha: se estira hasta el choclo, tira y lo arranca de golpe (en VillagerFarm.PICK_AT), y lo revolea
+## para el canasto.
+func _pick(t: float) -> void:
+	_arm_k = ARM_K
+	var at := VillagerFarm.PICK_AT
+	_arm_r = _k(t, [Vector2(0.0, ARM_REST), Vector2(0.35, 0.3), Vector2(at - 0.05, 0.4), Vector2(at + 0.14, -0.5),
+			Vector2(at + 0.5, ARM_REST)])
+	_arm_l = _k(t, [Vector2(0.0, ARM_REST), Vector2(0.35, 0.8), Vector2(at + 0.14, 1.0), Vector2(at + 0.5, ARM_REST)])
+	_len_r = _k(t, [Vector2(0.0, 1.0), Vector2(0.35, 1.2), Vector2(at + 0.14, 1.0)])
+	_lean = _k(t, [Vector2(0.0, 0.0), Vector2(0.35, 0.12), Vector2(at - 0.05, 0.02), Vector2(at + 0.14, -0.1), Vector2(at + 0.5, 0.0)])
+	_rise = _k(t, [Vector2(0.0, 0.0), Vector2(0.35, -8.0), Vector2(at - 0.05, -12.0), Vector2(at + 0.14, 10.0), Vector2(at + 0.4, 0.0)])
+	_head_drop = _k(t, [Vector2(0.0, 0.0), Vector2(0.35, 8.0), Vector2(at + 0.14, -4.0), Vector2(at + 0.5, 0.0)])
+	_smile = _k(t, [Vector2(at - 0.05, 0.2), Vector2(at + 0.14, 1.0)])
+
+## Lo que lleva en la mano: la lanza o la calabaza. Va después de la simulación (ver
+## VillagerRig._process), con la mano ya en su lugar.
+func tools(dt: float) -> void:
+	spear(dt)
+	gourd(dt)
+
+## La calabaza de regar (ver Gourd): colgando de la mano mientras la lleva, e inclinada regando.
+func gourd(dt: float) -> void:
+	var v := r.villager
+	var want := v._farm.has_gourd() and v.is_idle() and not v.dead
+	_gourd_on = move_toward(_gourd_on, 1.0 if want else 0.0, SPEAR_SHOW_SPEED * dt)
+	if _gourd_on <= 0.0:
+		if _gourd:
+			_gourd.visible = false
+		return
+	if _gourd == null:
+		_gourd = Gourd.new()
+		r.hip.add_child(_gourd)
+	var k := smoothstep(0.0, 1.0, w) if _act == VillagerIdle.Act.WATER else 0.0
+	_in_hand(_gourd, _gourd_angle * k, 0.0, _gourd_on)
+	_gourd.pouring = v._farm.pouring()
+
 ## La lanza (ver Spear): en la mano de adelante mientras va a pescar y pesca, y aparece y
-## desaparece de a poco. Va después de la simulación (ver VillagerRig._process), con la mano ya en
-## su lugar. Se calcula en el espacio del rig, donde +x es para adelante.
+## desaparece de a poco.
 func spear(dt: float) -> void:
 	var v := r.villager
 	var fishing := _act == VillagerIdle.Act.FISH and w > 0.0
@@ -654,21 +718,26 @@ func spear(dt: float) -> void:
 	if _spear == null:
 		_spear = Spear.new()
 		r.hip.add_child(_spear)
-	# Justo delante del brazo (por encima de la mano), aunque los brazos cambien de lugar (ver _order)
-	var arm := r.arm_r.get_index()
-	if _spear.get_index() < arm:
-		r.hip.move_child(_spear, arm)
-	elif _spear.get_index() > arm + 1:
-		r.hip.move_child(_spear, arm + 1)
 	var k := smoothstep(0.0, 1.0, w) if _act == VillagerIdle.Act.FISH else 0.0
 	var angle := lerp_angle(SPEAR_CARRY, _spear_angle, k)
+	_in_hand(_spear, angle, _spear_thrust * k, _spear_on)
+	_spear.fish = v._fish.caught
+
+## Pone item en la mano de adelante, girado angle y corrido push a lo largo (px de la imagen); show:
+## 0 no se ve .. 1 entero. Se calcula en el espacio del rig, donde +x es para adelante.
+func _in_hand(item: Node2D, angle: float, push: float, show: float) -> void:
+	# Justo delante del brazo (por encima de la mano), aunque los brazos cambien de lugar (ver _order)
+	var arm := r.arm_r.get_index()
+	if item.get_index() < arm:
+		r.hip.move_child(item, arm)
+	elif item.get_index() > arm + 1:
+		r.hip.move_child(item, arm + 1)
 	var to_rig := (r.hip.get_parent() as Node2D).transform * r.hip.transform
 	var hand := to_rig * (r.arm_r.transform * VillagerRig.HAND_R.get_center())
-	var size := smoothstep(0.0, 1.0, _spear_on)
-	var at := hand + Vector2.from_angle(angle) * _spear_thrust * k
-	_spear.transform = to_rig.affine_inverse() * Transform2D(angle, Vector2(size, size), 0.0, at)
-	_spear.fish = v._fish.caught
-	_spear.visible = true
+	var size := smoothstep(0.0, 1.0, show)
+	var at := hand + Vector2.from_angle(angle) * push
+	item.transform = to_rig.affine_inverse() * Transform2D(angle, Vector2(size, size), 0.0, at)
+	item.visible = true
 
 ## La punta de la lanza (coords globales; si no la tiene, donde está él).
 func spear_tip() -> Vector2:

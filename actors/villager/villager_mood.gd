@@ -52,6 +52,7 @@ const MOOD_MANNA := 6.0            # Comió comida del cielo
 const MOOD_FISH := 5.0             # Pescó un pez
 const MOOD_CAMP := 6.0             # Pasó un rato en la fogata, con los demás (ver VillagerCamp)...
 const MOOD_ROAST := 5.0            # ...y comió pescado asado
+const MOOD_FARM := 4.0             # Terminó una tarea en la huerta (ver VillagerFarm)
 const MOOD_MOURNED := 6.0          # Fue a llorar a la tumba de alguien que quería (le hace bien)
 const MOOD_PLAYED := 5.0           # De chico, estuvo jugando (ver VillagerPlay)
 const MOOD_PRAYER_GRANTED := 12.0  # Le cumpliste lo que te pidió (ver VillagerPrayer)...
