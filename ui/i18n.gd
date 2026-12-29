@@ -419,6 +419,8 @@ const EN := {
 	"Estatua del dios": "Statue of the god",
 	"¡Se rompió la estatua!": "The statue broke!",
 	"¡Se rompió el altar!": "The altar broke!",
+	"¡Se rompió la fogata!": "The campfire broke!",
+	"¡Se rompió la huerta!": "The garden broke!",
 	"En obra": "Being built",
 	# Mundo
 	"+%d ofrendas": "+%d offerings",

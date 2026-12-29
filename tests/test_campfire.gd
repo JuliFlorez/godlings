@@ -19,6 +19,12 @@ class FakeSky extends Node:
 var _fire: Campfire
 var _v: Villager
 
+func test_footprint() -> void:
+	var base := _fire.door()
+	check_eq(_fire.footprint_point(base), base, "el medio")
+	var edge := base.x + Campfire.HALF.x * Decoration.CAMPFIRE_SCALE
+	check(absf(_fire.footprint_point(base + Vector2(500, 0)).x - edge) < 0.01, "hasta las piedras")
+
 func before_each() -> void:
 	Game.reset()
 	_fire = Campfire.new()

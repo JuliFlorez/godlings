@@ -404,11 +404,27 @@ func footprint_point(p: Vector2) -> Vector2:
 	return base
 
 ## La rompe un poder (el meteorito, el rayo, el tornado o el terremoto), desde from, con fuerza force
-## (px/s) y burnt (0..1) de chamuscada. Solo las del grupo "breakable" (la choza, la estatua y el
-## altar: ver Altar.smash).
+## (px/s) y burnt (0..1) de chamuscada. Solo las del grupo "breakable" (la choza, la estatua, la
+## fogata, la huerta y el altar: ver Altar.smash).
 func smash(from: Vector2, force: float, burnt := 0.0) -> void:
 	if ritual:
 		ritual.smash(from, force, burnt)
+
+## Se rompió la fogata o la huerta: el cartelito, los que lo vieron se asustan (fear) y a los herejes
+## les da risa, y el que venía a comerse algo de acá se queda sin nada.
+func _lament(text: String, fear: float) -> void:
+	for c in get_children():
+		if c is Food:
+			(c as Food).release_eater()
+	for v: Villager in get_tree().get_nodes_in_group("villager"):
+		var seen := v.witness(door()) if v.is_alive() and not v.is_zombie() else 0.0
+		if seen <= 0.0:
+			continue
+		if v.creed() == VillagerFaith.Creed.HERETIC:
+			v.say(Villager.Bubble.LAUGH, 1.8, false)
+		else:
+			v.add_fear(fear * seen)
+	Game.say(text, get_global_transform_with_canvas().origin + Vector2(0, -60), UiStyle.C_WARN)
 
 func _draw() -> void:
 	paint(self, kind, variant, World.anim_time, ALL_FRUIT if ghost else _fruit_size,

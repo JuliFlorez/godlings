@@ -4,10 +4,11 @@ class_name HutDebris
 ## paja, una hoja, un hueso o el cartel con su nombre. Sale volando, rebota en el piso, queda
 ## tirado un rato (en el piso, debajo de los aldeanos) y se desvanece; si cae fuera de la isla
 ## se hunde en el agua. Se dibuja en las medidas de la choza (ver Decoration.HUT_SCALE).
-## burst arma todos los de una choza, burst_statue los de la estatua (cascotes y la cabeza) y
-## burst_altar los del altar (la piedra partida, las patas, los braseros, los huesos y la calavera).
+## burst arma todos los de una choza, burst_statue los de la estatua (cascotes y la cabeza),
+## burst_altar los del altar (la piedra partida, las patas, los braseros, los huesos y la calavera),
+## burst_campfire los de la fogata y burst_garden los de la huerta (con las plantas y los choclos).
 
-enum Kind { CANE, PLANK, STRAW, LEAF, BONE, SIGN, STONE, HEAD, SKULL, BOWL }
+enum Kind { CANE, PLANK, STRAW, LEAF, BONE, SIGN, STONE, HEAD, SKULL, BOWL, COB }
 
 const GRAVITY := 1300.0
 const BOUNCE_SPEED := 220.0           # Más rápido que esto rebota al tocar el piso
@@ -133,6 +134,50 @@ static func burst_altar(d: Decoration, from: Vector2, force: float, burnt := 0.0
 	pieces.append(_piece(Kind.SKULL, Vector2(0, -25), Vector2.ZERO, Color.WHITE))
 	_throw(d, pieces, from, force, burnt, Decoration.ALTAR_SCALE)
 	dust(d.get_parent(), d.door(), stone, 26, 220.0)
+
+## Rompe la fogata d (ver Campfire.smash): los troncos, las piedras de la ronda y, si está prendida, brasas.
+static func burst_campfire(d: Campfire, from: Vector2, force: float, burnt := 0.0, lit := true) -> void:
+	var pieces: Array[HutDebris] = []
+	for i in 14:
+		var a := TAU * (i + 0.5) / 14.0
+		pieces.append(_piece(Kind.STONE, Vector2(cos(a) * 21.0, -2.0 + sin(a) * 8.0), Vector2(randf_range(8.0, 11.0), randf_range(6.0, 8.0)),
+				Color(0.56, 0.55, 0.6).darkened(randf_range(0.0, 0.25))))
+	for i in 6:   # Los tres troncos, partidos
+		var trunk := _piece(Kind.PLANK, Vector2((i % 3 - 1) * 9.0, -5.0 - (i / 3) * 6.0), Vector2(6, 14), Decoration.C_HUT_WOOD.darkened(0.12))
+		trunk.rotation = randf_range(-1.2, 1.2)
+		pieces.append(trunk)
+	_throw(d, pieces, from, force, burnt, Decoration.CAMPFIRE_SCALE)
+	dust(d.get_parent(), d.door(), Color(0.32, 0.28, 0.27), 18, 200.0)   # Las cenizas
+	if lit:
+		dust(d.get_parent(), d.door(), Color(1.0, 0.55, 0.15), 22, 320.0)
+
+## Rompe la huerta g (ver Garden.smash): el tronco de adelante, el canasto, cascotes de tierra, y de cada
+## planta, según lo crecida que esté, el tallo, las hojas y el choclo.
+static func burst_garden(g: Garden, from: Vector2, force: float, burnt := 0.0) -> void:
+	var soil := Garden.C_DRY.lerp(Garden.C_WET, smoothstep(0.0, 0.5, g.water))
+	var pieces: Array[HutDebris] = []
+	for i in 12:
+		pieces.append(_piece(Kind.STONE, Vector2(randf_range(-56.0, 38.0), randf_range(-18.0, -5.0)),
+				Vector2(randf_range(7.0, 13.0), randf_range(6.0, 9.0)), soil.darkened(randf_range(0.0, 0.15))))
+	for i in 5:
+		pieces.append(_piece(Kind.PLANK, Vector2(-55.0 + i * 23.0, -2), Vector2(22, 6), Garden.C_WOOD))
+	pieces.append(_piece(Kind.BOWL, Garden.BASKET + Vector2(0, -6), Vector2(20, 11), Garden.C_WICKER))
+	for i in g.stock:
+		pieces.append(_piece(Kind.COB, Garden.BASKET + Vector2(randf_range(-7.0, 7.0), -14), Vector2(6, 13), Color.WHITE))
+	for i in g.grow.size():
+		var grown := g.grow[i]
+		if grown < 0.2:
+			continue   # Todavía no asomaba (o no había nada)
+		var at := Garden.SLOTS[i]
+		var tall := lerpf(6.0, 38.0, grown)
+		pieces.append(_piece(Kind.CANE, at + Vector2(0, -tall * 0.5), Vector2(3.5, tall * 0.8), Garden.C_STEM))
+		for j in ceili(grown * 3.0):
+			pieces.append(_piece(Kind.LEAF, at + Vector2(randf_range(-7.0, 7.0), -tall * randf_range(0.3, 0.9)), Vector2.ZERO,
+					Garden.C_LEAF.lightened(randf_range(0.0, 0.14))))
+		if grown > 0.85:
+			pieces.append(_piece(Kind.COB, at + Vector2(0, -tall * 0.55), Vector2(6, 13), Color.WHITE))
+	_throw(g, pieces, from, force, burnt, 1.0)
+	dust(g.get_parent(), g.door(), soil, 26, 220.0)
 
 ## Pone los pedazos de d en su lugar y los tira para afuera desde from.
 static func _throw(d: Decoration, pieces: Array[HutDebris], from: Vector2, force: float, burnt: float, size: float) -> void:
@@ -274,6 +319,8 @@ func _draw() -> void:
 			draw_polyline(pts, ink, 1.0, true)
 		Kind.HEAD:
 			Statue.paint_head(self, Vector2(0, 58), 0.0)
+		Kind.COB:
+			Garden.paint_cob(self, Vector2(0, 1), 0.0, 1.0)
 		Kind.SKULL:
 			Decoration._skull(self, Vector2.ZERO, 5.0, ink)
 		Kind.BOWL:

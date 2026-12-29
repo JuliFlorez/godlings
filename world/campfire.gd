@@ -6,7 +6,7 @@ class_name Campfire
 ## suman, y se cocinan los peces que trajeron los que fueron a pescar para la fogata (ver Roast y
 ## VillagerFish.try_fish_for_fire): cuando uno está listo se lo come el que tenga más hambre.
 ## Está siempre prendida, y de noche ilumina más que una antorcha. La lluvia del diluvio la apaga
-## hasta que para, y quema como las antorchas (ver Decoration.burns).
+## hasta que para, y quema como las antorchas (ver Decoration.burns). Los poderes la rompen (ver smash).
 
 const GATHER_AT := 0.5            # Con la noche así de cerrada (ver Sky.night) se empiezan a juntar...
 const EVENING := 45.0             # ...y a los tantos segundos de que salió la luna se van a dormir
@@ -25,6 +25,8 @@ const DANCE_JOIN := 0.4           # Cada uno de los otros, si anda contento, se 
 const STICKS := 3                 # Los peces que entran al fuego a la vez
 const SHARE_AT := 8.0             # Con esta hambre ya acepta un pescado
 const CRACKLE_EVERY := Vector2(0.15, 0.9)
+const HALF := Vector2(26.0, 10.0) # La mitad de lo que ocupa en el piso (en sus medidas; ver footprint_point)
+const SMASH_FEAR := 8.0           # La rompió un poder: miedo para los que lo vieron
 const CRACKLE_DB := -24.0
 const CRACKLE_RATE := 22050
 
@@ -44,6 +46,7 @@ func _ready() -> void:
 	if ghost:
 		return
 	add_to_group("campfire")
+	add_to_group("breakable")   # (Ver smash)
 	_sound = AudioStreamPlayer.new()
 	_sound.stream = _crackle_sound()
 	_sound.volume_db = CRACKLE_DB
@@ -81,6 +84,23 @@ static func blocks_sleep(tree: SceneTree, p: Vector2) -> bool:
 		if d.x < NO_SLEEP.x and d.y < NO_SLEEP.y:
 			return true
 	return false
+
+# ---- Romperse ----
+func footprint_point(p: Vector2) -> Vector2:
+	var base := door()
+	var half := HALF * CAMPFIRE_SCALE
+	return p.clamp(base - half, base + half)
+
+## La rompe un poder: vuelan los troncos, las piedras y las brasas. Los de la ronda se levantan (ver
+## VillagerCamp) y los peces que se asaban se pierden.
+func smash(from: Vector2, force: float, burnt := 0.0) -> void:
+	if not is_in_group("campfire") or moving:
+		return
+	for g: String in ["campfire", "torch", "breakable"]:
+		remove_from_group(g)
+	_lament("¡Se rompió la fogata!", SMASH_FEAR)
+	HutDebris.burst_campfire(self, from, force, burnt, _lit > 0.5)
+	queue_free()
 
 # ---- La ronda ----
 ## Dónde se para v (su centro) para quedar en el lugar i.

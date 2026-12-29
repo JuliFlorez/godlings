@@ -4,6 +4,7 @@ class_name Garden
 ## Siembran los lugares vacíos, la riegan cuando se seca la tierra y, cuando el maíz está maduro, lo
 ## cosechan y lo dejan en el canasto, de donde lo saca el que tenga hambre (ver Cob). Con la tierra
 ## seca las plantas casi no crecen. El diluvio la riega y la hace crecer más rápido (ver RAIN_BOOST).
+## Los poderes la rompen, con todo lo plantado (ver smash).
 ## Lo que tiene plantado, el agua y el canasto se guardan con la partida (ver to_dict).
 
 enum Job { NONE, SOW, WATER, HARVEST }
@@ -25,6 +26,7 @@ const BACK := 26.0                # El que la trabaja se para así de atrás de 
 const SIDE := 16.0                # ...y así de al costado de la planta
 const FRONT := 7.0                # (Si atrás no hay isla, adelante)
 const NO_SLEEP := Vector2(70.0, 34.0)   # A menos de esto nadie se acuesta (encima del cantero)
+const SMASH_FEAR := 8.0           # La rompió un poder: miedo para los que lo vieron
 
 const C_DRY := Color(0.62, 0.43, 0.26)
 const C_WET := Color(0.36, 0.22, 0.13)
@@ -50,6 +52,7 @@ func _ready() -> void:
 	super()
 	if not ghost:
 		add_to_group("garden")
+		add_to_group("breakable")   # (Ver smash)
 		add_to_group("berry_bush")   # Los que tienen hambre buscan también en el canasto (ver free_berry)
 
 func _process(dt: float) -> void:
@@ -94,6 +97,21 @@ static func blocks_sleep(tree: SceneTree, p: Vector2) -> bool:
 		if d.x < NO_SLEEP.x and d.y < NO_SLEEP.y:
 			return true
 	return false
+
+# ---- Romperse ----
+## Del cantero al canasto.
+func footprint_point(p: Vector2) -> Vector2:
+	return p.clamp(door() + Vector2(-66, -20), door() + Vector2(71, 0))
+
+## La rompe un poder: vuelan los troncos, la tierra, las plantas y los choclos. No queda nada.
+func smash(from: Vector2, force: float, burnt := 0.0) -> void:
+	if not is_in_group("garden") or moving:
+		return
+	for g: String in ["garden", "berry_bush", "breakable"]:
+		remove_from_group(g)
+	_lament("¡Se rompió la huerta!", SMASH_FEAR)
+	HutDebris.burst_garden(self, from, force, burnt)
+	queue_free()
 
 # ---- El trabajo (ver VillagerFarm) ----
 ## Las plantas en las que hay que hacer eso (para regar, un par: con eso alcanza para todas).

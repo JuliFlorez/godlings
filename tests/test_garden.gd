@@ -24,6 +24,11 @@ func _sow_all() -> void:
 	for i in _g.grow.size():
 		_g.sow(i)
 
+func test_footprint() -> void:
+	var base := _g.global_position + Vector2(0, Decoration.LIFT)
+	check_eq(_g.footprint_point(base + Vector2(20, -8)), base + Vector2(20, -8), "adentro del cantero, el mismo punto")
+	check(_g.footprint_point(base + Vector2(500, 0)).x >= base.x + Garden.BASKET.x, "llega hasta el canasto")
+
 func test_make() -> void:
 	var d := Decoration.make("garden")
 	check(d is Garden and d.kind == "garden", "make da una Garden")

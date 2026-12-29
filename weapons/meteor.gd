@@ -191,7 +191,7 @@ func _impact(m: Dictionary) -> void:
 	if hud:
 		hud.flash_screen(0.4)
 
-	# Las chozas (y la estatua y el altar) de cerca se hacen pedazos: los de adentro salen y los alcanza la explosión
+	# Las chozas (y la estatua, el altar, las fogatas y las huertas) de cerca se hacen pedazos: los de adentro salen y los alcanza la explosión
 	for node in get_tree().get_nodes_in_group("breakable"):
 		var h := node as Decoration
 		if h.footprint_point(at).distance_to(at) <= KILL_RADIUS:
